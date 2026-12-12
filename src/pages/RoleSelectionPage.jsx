@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { CheckCircle2, X, Lock, CircleDot, ShieldCheck } from 'lucide-react'
 import MemberLayout from '../components/MemberLayout.jsx'
 import DeclineRoleModal from '../components/DeclineRoleModal.jsx'
@@ -7,14 +8,15 @@ import CancelledMeetingNotice from '../components/CancelledMeetingNotice.jsx'
 import {
   VPE_ONLY_ROLE_IDS,
   declineMyRole,
-  findNextActiveMeeting,
   getMeetingRoleEntries,
   getMeetings,
   selectRole,
 } from '../lib/mockRolesStore.js'
 import { getAccount } from '../lib/mockAuth.js'
 import { getRosterStatusForEmail } from '../lib/mockRosterStore.js'
-import { getRoleSelectionMeetings } from '../lib/roleSelectionTerm.js'
+import { getClubConfigurations } from '../lib/clubConfigurations.js'
+import { getUpcomingBookingMeetings } from '../lib/meetingBooking.js'
+import { defaultAgendaMeeting, sortAgendaMeetings } from '../lib/agendaDetails.js'
 
 function StatusBadge({ role, roleId, isMine }) {
   if (isMine) {
@@ -60,45 +62,51 @@ export default function RoleSelectionPage() {
   const [activeMeetingId, setActiveMeetingId] = useState(null)
   const [declineTarget, setDeclineTarget] = useState(null)
   const [membership, setMembership] = useState(null)
+  const [configurations, setConfigurations] = useState(null)
+  const [configurationError, setConfigurationError] = useState('')
   const [loading, setLoading] = useState(true)
-  const [loadError, setLoadError] = useState('')
+  const [searchParams] = useSearchParams()
+  const requestedMeetingId = Number(searchParams.get('meeting')) || null
 
-  function refresh() {
-    setLoadError('')
-    getMeetings().then((fetched) => {
+  const refresh = useCallback(() => {
+    return Promise.all([getMeetings(), getClubConfigurations()]).then(([fetched, settings]) => {
       setMeetings(fetched)
-      // Default to the next active (not cancelled, not yet happened)
-      // meeting — not the first not-yet-finalized one, which can lag
-      // behind real dates, and not a cancelled meeting even if it's
-      // technically the chronologically-next row.
-      const visible = getRoleSelectionMeetings(fetched)
-      const upcoming = findNextActiveMeeting(visible)
+      setConfigurations(settings)
+      setConfigurationError('')
+      const upcoming = defaultAgendaMeeting(fetched)
       setActiveMeetingId(
-        (prev) => visible.some((meeting) => meeting.id === prev)
-          ? prev : upcoming?.id ?? visible[visible.length - 1]?.id ?? null,
+        (prev) => fetched.find((m) => m.id === (prev ?? requestedMeetingId))?.id ?? upcoming?.id ?? fetched[fetched.length - 1]?.id ?? null,
       )
-    }).catch(() => setLoadError('Could not load meetings. Please reload the page.'))
-      .finally(() => setLoading(false))
-  }
+    }).catch((err) => {
+      setConfigurations(null)
+      setConfigurationError(err.message || 'Could not load meetings. Please try again.')
+    }).finally(() => setLoading(false))
+  }, [requestedMeetingId])
 
   useEffect(() => {
     refresh()
+    window.addEventListener('focus', refresh)
     const email = getAccount()?.email
     if (email) getRosterStatusForEmail(email).then(setMembership)
-  }, [])
+    return () => window.removeEventListener('focus', refresh)
+  }, [refresh])
 
   const isActiveMember = membership?.isActive === true
 
   const activeMeeting = meetings.find((m) => m.id === activeMeetingId)
 
-  // All scheduled meetings through the current term, plus past references.
-  const visibleMeetings = getRoleSelectionMeetings(meetings)
+  const visibleMeetings = sortAgendaMeetings(meetings)
+  const bookingMeetings = getUpcomingBookingMeetings(meetings, configurations?.bookingMeetingCount ?? 0, new Date(), configurations?.timezone)
+  const inBookingWindow = bookingMeetings.some((meeting) => meeting.id === activeMeetingId)
 
   if (!activeMeeting) {
     return (
       <MemberLayout>
         <div className="flex min-h-[50vh] items-center justify-center">
-          <p className="text-sm text-ink/50">{loading ? 'Loading meetings...' : loadError || 'No meetings are scheduled through 31 December 2026.'}</p>
+          <div className="text-sm text-ink/50">
+            <p role={configurationError ? 'alert' : undefined}>{configurationError || (loading ? 'Loading meetings...' : 'No meetings are scheduled yet.')}</p>
+            {configurationError && <button type="button" onClick={refresh} className="mt-3 font-semibold text-primary">Try again</button>}
+          </div>
         </div>
       </MemberLayout>
     )
@@ -137,32 +145,30 @@ export default function RoleSelectionPage() {
           Select Your Role
         </h1>
         <p className="mt-1 text-sm text-ink/60">
-          Pick a role for any scheduled meeting through 31 December 2026.
+          {configurations ? `Book a role in each of the next ${configurations.bookingMeetingCount} upcoming meetings.` : 'Loading booking availability…'}
         </p>
+        {configurationError && <p role="alert" className="mt-3 text-sm text-red-700">{configurationError}</p>}
 
-        {/* Meeting tabs */}
-        <div className="mt-6 flex gap-2 overflow-x-auto">
-          {visibleMeetings.map((m) => {
-            const active = m.id === activeMeetingId
-            return (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => setActiveMeetingId(m.id)}
-                className={`shrink-0 rounded-2xl border px-4 py-2.5 text-left transition ${
-                  active
-                    ? 'border-primary bg-primary text-cream'
-                    : 'border-accent/30 bg-white text-ink hover:border-primary/50'
-                }`}
-              >
-                <p className="text-sm font-semibold">{m.label}</p>
-                <p className={`text-xs ${active ? 'text-cream/80' : 'text-ink/50'}`}>
-                  {m.dateLabel}
-                  {m.cancelled ? ' · Cancelled' : ''}
-                </p>
-              </button>
-            )
-          })}
+        <div className="mt-6 max-w-lg">
+          <label htmlFor="member-role-meeting-date" className="text-xs font-medium text-ink/50">Meeting date</label>
+          <select
+            id="member-role-meeting-date"
+            value={activeMeetingId}
+            onChange={(event) => {
+              setActiveMeetingId(Number(event.target.value))
+              setDeclineTarget(null)
+            }}
+            className="mt-1 w-full rounded-lg border border-accent/30 bg-white px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none"
+          >
+            {visibleMeetings.map((meeting) => {
+              const date = meeting.date
+                ? new Date(`${meeting.date}T00:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
+                : 'Undated'
+              const status = meeting.cancelled ? 'Cancelled' : meeting.finalized ? 'Finalized'
+                : bookingMeetings.some((candidate) => candidate.id === meeting.id) ? 'Bookings open' : 'Bookings closed'
+              return <option key={meeting.id} value={meeting.id}>{date} — {meeting.label} · {status}</option>
+            })}
+          </select>
         </div>
 
         {activeMeeting.cancelled && (
@@ -183,6 +189,9 @@ export default function RoleSelectionPage() {
 
         {!activeMeeting.cancelled && (
         <>
+        {!inBookingWindow && <p className="mt-4 rounded-2xl bg-cream p-4 text-sm text-ink/60">
+          New bookings are closed for this meeting. Existing assignments are kept.
+        </p>}
         {/* My role card(s) — a shortage of role players can mean the VPE
             genuinely gave this person more than one role for the meeting */}
         {myRoles.map((role) => {
@@ -225,10 +234,23 @@ export default function RoleSelectionPage() {
                   </button>
                 )}
               </div>
-              {['tmod', 'grammarian'].includes(role.id) && <RoleAgendaDetails meetingId={activeMeetingId} roleId={role.id} />}
+              <RoleAgendaDetails key={`${activeMeeting.id}-${role.id}`} meeting={activeMeeting} roleId={role.id} />
             </div>
           )
         })}
+
+        {getAccount()?.isClubAdmin && (
+          <section aria-label="Admin role-player tools" className="mt-6 rounded-3xl border border-primary/30 bg-white p-5">
+            <h2 className="text-lg font-bold text-ink">Admin role-player tools</h2>
+            <p className="mt-1 text-sm text-ink/60">Test SAA, TMOD, and Grammarian agenda details without changing the assigned role players.</p>
+            {['saa', 'tmod', 'grammarian'].filter((roleId) => activeMeeting.roles[roleId] && !activeMeeting.myRoleIds?.includes(roleId)).map((roleId) => (
+              <div key={`${activeMeeting.id}-admin-${roleId}`}>
+                <h3 className="mt-4 font-semibold text-ink">{roleId === 'saa' ? 'SAA' : roleId === 'tmod' ? 'TMOD' : 'Grammarian'}</h3>
+                <RoleAgendaDetails meeting={activeMeeting} roleId={roleId} />
+              </div>
+            ))}
+          </section>
+        )}
 
         {/* Role list — only roles actually on this meeting (Role
             Management can add/remove per meeting, e.g. no Table Topics
@@ -246,6 +268,7 @@ export default function RoleSelectionPage() {
               !isVpeOnly &&
               myRoles.length === 0 &&
               !activeMeeting.finalized &&
+              inBookingWindow &&
               isActiveMember
             const isMine = activeMeeting.myRoleIds?.includes(role.id) ?? false
 
@@ -277,6 +300,8 @@ export default function RoleSelectionPage() {
                       title={
                         activeMeeting.finalized
                           ? 'Roles for this meeting are finalized'
+                          : !inBookingWindow
+                            ? 'This meeting is outside the club’s booking window'
                           : !isActiveMember
                             ? 'Your membership is inactive'
                             : 'You already have a role for this meeting'

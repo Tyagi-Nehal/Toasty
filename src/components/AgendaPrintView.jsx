@@ -10,6 +10,8 @@
 // project doesn't have on file. Once provided (see AgendaEditorPage.jsx's
 // "Print to PDF" section), drop them in and reference them here.
 
+import { hasMeetingLink, hasVenue, isMeetingLink } from '../lib/agendaDetails.js'
+
 function formatOrdinalDate(dateStr) {
   if (!dateStr) return ''
   const date = new Date(`${dateStr}T00:00:00`)
@@ -34,7 +36,7 @@ export default function AgendaPrintView({ agenda, meeting }) {
   const meetingNumber = meeting.label?.match(/\d+/)?.[0] ?? meeting.label ?? ''
   const timeText =
     agenda.overallStartTime && agenda.overallEndTime
-      ? `${agenda.overallStartTime} to ${agenda.overallEndTime} (IST)`
+      ? `${agenda.overallStartTime} to ${agenda.overallEndTime}${meeting.timezone ? ` (${meeting.timezone})` : ''}`
       : ''
 
   return (
@@ -77,9 +79,13 @@ export default function AgendaPrintView({ agenda, meeting }) {
           <p>
             <span className="font-bold">Time:</span> {timeText}
           </p>
-          <p>
+          <p><span className="font-bold">Mode:</span> {agenda.meetingMode || 'Offline'}</p>
+          {hasVenue(agenda.meetingMode || 'Offline') && <p>
             <span className="font-bold">Venue:</span> {agenda.venue || '—'}
-          </p>
+          </p>}
+          {hasMeetingLink(agenda.meetingMode) && isMeetingLink(agenda.meetingLink) && <p className="break-all">
+            <span className="font-bold">Link:</span> <a href={agenda.meetingLink}>{agenda.meetingLink}</a>
+          </p>}
         </div>
       </div>
 

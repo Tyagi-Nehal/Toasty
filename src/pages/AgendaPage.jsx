@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Clock, User, Megaphone, CalendarClock } from 'lucide-react'
 import MemberLayout from '../components/MemberLayout.jsx'
 import { getAccount } from '../lib/mockAuth.js'
 import { getAgenda, getAgendaChangeSummary, syncAgendaWithRoleBoard } from '../lib/mockAgendaStore.js'
 import { findNextActiveMeeting, getMeetings } from '../lib/mockRolesStore.js'
+import { hasMeetingLink, hasVenue, isMeetingLink } from '../lib/agendaDetails.js'
 
 function formatTimestamp(iso) {
   if (!iso) return null
@@ -29,25 +31,34 @@ export default function AgendaPage() {
   const [meeting, setMeeting] = useState(null)
   const [agenda, setAgenda] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [searchParams] = useSearchParams()
+  const requestedMeetingId = Number(searchParams.get('meeting')) || null
 
   useEffect(() => {
+    let cancelled = false
+    setLoading(true)
+    setError('')
     getMeetings().then(async (meetings) => {
+      if (cancelled) return
       // Nearest active (not cancelled) upcoming meeting first; fall back
       // to the most recent one.
       const upcoming = findNextActiveMeeting(meetings)
-      const target = upcoming ?? meetings[meetings.length - 1]
+      const target = meetings.find((candidate) => candidate.id === requestedMeetingId) ?? upcoming ?? meetings[meetings.length - 1]
       setMeeting(target ?? null)
       if (target) {
         const loaded = await getAgenda(target.id)
         // Pull in any Role Management / self-select changes that
         // happened since this agenda was last opened.
-        setAgenda(loaded ? await syncAgendaWithRoleBoard(target.id, loaded) : null)
+        const synced = loaded ? await syncAgendaWithRoleBoard(target.id, loaded) : null
+        if (!cancelled) setAgenda(synced)
       } else {
         setAgenda(null)
       }
-      setLoading(false)
-    })
-  }, [])
+    }).catch((err) => { if (!cancelled) setError(err.message || 'Could not load the agenda.') })
+      .finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
+  }, [requestedMeetingId])
 
   if (loading) {
     return (
@@ -59,15 +70,15 @@ export default function AgendaPage() {
     )
   }
 
-  if (!agenda) {
+  if (error || !agenda) {
     return (
       <MemberLayout>
         <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-10">
           <h1 className="text-2xl font-extrabold text-ink sm:text-3xl">Agenda</h1>
           <div className="mt-6 flex flex-col items-center gap-3 rounded-2xl border border-dashed border-accent/40 bg-white p-10 text-center">
             <CalendarClock size={28} className="text-ink/30" />
-            <p className="text-sm text-ink/50">
-              The agenda for the next meeting hasn't been published yet.
+            <p role={error ? 'alert' : undefined} className="text-sm text-ink/50">
+              {error || `The agenda for ${meeting?.label || 'this meeting'} hasn't been published yet.`}
             </p>
           </div>
         </div>
@@ -103,10 +114,17 @@ export default function AgendaPage() {
               <InfoField label="Others" value={agenda.others} />
             </div>
           )}
-          <InfoField
+          <InfoField label="Mode" value={agenda.meetingMode} />
+          {hasVenue(agenda.meetingMode) && <InfoField
             label="Venue"
             value={agenda.venue ? `${agenda.venue}` : ''}
-          />
+          />}
+          {hasMeetingLink(agenda.meetingMode) && isMeetingLink(agenda.meetingLink) && (
+            <div>
+              <p className="text-xs font-medium text-ink/50">Link</p>
+              <a href={agenda.meetingLink} target="_blank" rel="noopener noreferrer" className="break-all text-sm text-primary underline">{agenda.meetingLink}</a>
+            </div>
+          )}
           <InfoField
             label="Time"
             value={

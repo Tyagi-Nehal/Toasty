@@ -35,6 +35,7 @@ const clubDetailFields = [
   { key: 'area', label: 'Area', icon: MapPinned },
   { key: 'members', label: 'Members', icon: Users },
   { key: 'foundedYear', label: 'Founded', icon: Calendar },
+  { key: 'timezone', label: 'Timezone', icon: Calendar },
 ]
 
 const presidentDetailFields = [

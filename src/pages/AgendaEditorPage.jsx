@@ -3,6 +3,8 @@ import { Clock, History, Lock, Megaphone, Plus, Printer, RotateCcw, Send, Sparkl
 import MemberLayout from '../components/MemberLayout.jsx'
 import CancelledMeetingNotice from '../components/CancelledMeetingNotice.jsx'
 import AgendaPrintView from '../components/AgendaPrintView.jsx'
+import MeetingModeFields from '../components/MeetingModeFields.jsx'
+import { defaultAgendaMeeting, sortAgendaMeetings } from '../lib/agendaDetails.js'
 import {
   addAgendaRow,
   generateAgenda,
@@ -17,7 +19,7 @@ import {
   shortenName,
   syncAgendaWithRoleBoard,
 } from '../lib/mockAgendaStore.js'
-import { findNextActiveMeeting, getMeetings, renameMeeting } from '../lib/mockRolesStore.js'
+import { getMeetings, renameMeeting } from '../lib/mockRolesStore.js'
 import { getMembers } from '../lib/mockRosterStore.js'
 import { getAccount } from '../lib/mockAuth.js'
 
@@ -28,7 +30,7 @@ const headerInputClass =
 const headerLabelClass = 'text-xs font-medium text-ink/50'
 const OTHER_VALUE = '__other__'
 
-// Every minute from 3:00 PM to 10:00 PM — covers every real meeting time
+// Every minute of the day — supports clubs with morning or evening meetings
 // with room either side, and 1-minute steps because several real segments
 // (e.g. "Toastmaster of the Day + Speaker Introduction") are genuinely
 // only 1 minute long, so anything coarser (5/10-min steps) couldn't
@@ -36,7 +38,7 @@ const OTHER_VALUE = '__other__'
 // so a time can never be a partially-typed, invalid string — see
 // timeToMinutes's export comment in mockAgendaStore.js for the bug that
 // caused.
-const TIME_OPTIONS = Array.from({ length: 7 * 60 + 1 }, (_, i) => minutesToTime(15 * 60 + i))
+const TIME_OPTIONS = Array.from({ length: 24 * 60 }, (_, i) => minutesToTime(i))
 
 function TimeSelect({ value, disabled, onChange, className }) {
   return (
@@ -211,7 +213,9 @@ export default function AgendaEditorPage() {
   const [roster, setRoster] = useState([])
   const [labelDraft, setLabelDraft] = useState('')
   const [savingLabel, setSavingLabel] = useState(false)
+  const [saveError, setSaveError] = useState('')
   const saveTimerRef = useRef(null)
+  const dirtyRef = useRef(false)
 
   function refreshMeetings() {
     return getMeetings().then(setMeetings)
@@ -220,7 +224,7 @@ export default function AgendaEditorPage() {
   useEffect(() => {
     getMeetings().then((fetched) => {
       setMeetings(fetched)
-      const upcoming = findNextActiveMeeting(fetched)
+      const upcoming = defaultAgendaMeeting(fetched)
       setActiveMeetingId((prev) => prev ?? upcoming?.id ?? fetched[fetched.length - 1]?.id ?? null)
     })
     getMembers(getAccount()?.clubId).then(setRoster)
@@ -234,7 +238,7 @@ export default function AgendaEditorPage() {
   useEffect(() => {
     const m = meetings.find((mm) => mm.id === activeMeetingId)
     setLabelDraft(m?.label ?? '')
-  }, [activeMeetingId])
+  }, [activeMeetingId, meetings])
 
   async function handleLabelBlur() {
     const current = meetings.find((m) => m.id === activeMeetingId)
@@ -256,18 +260,26 @@ export default function AgendaEditorPage() {
 
   useEffect(() => {
     if (!activeMeetingId) return
+    let cancelled = false
+    setAgenda(null)
+    dirtyRef.current = false
+    setSaveError('')
     getAgenda(activeMeetingId).then(async (loaded) => {
+      if (cancelled) return
       if (!loaded) {
         setAgenda(null)
         return
       }
       // Pull in any Role Management / self-select changes that happened
       // since this agenda was last opened.
-      setAgenda(await syncAgendaWithRoleBoard(activeMeetingId, loaded))
-    })
+      const synced = await syncAgendaWithRoleBoard(activeMeetingId, loaded)
+      if (!cancelled) setAgenda(synced)
+    }).catch((err) => { if (!cancelled) setSaveError(err.message) })
+    return () => { cancelled = true }
   }, [activeMeetingId])
 
   function refresh(next) {
+    dirtyRef.current = false
     setAgenda(next)
     setHistory(getAgendaHistory())
   }
@@ -279,14 +291,24 @@ export default function AgendaEditorPage() {
   // switch mid-edit still saves to the meeting the edit was actually
   // made for.
   function scheduleSave(meetingId, nextAgenda) {
+    dirtyRef.current = true
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
     saveTimerRef.current = setTimeout(async () => {
+      saveTimerRef.current = null
       setSaving(true)
       try {
-        await persistAgenda(meetingId, nextAgenda)
-      } catch {
-        window.alert('Could not save the agenda. Please try again before leaving this page.')
-      } finally { setSaving(false) }
+        const saved = await persistAgenda(meetingId, nextAgenda)
+        setAgenda((current) => {
+          if (current !== nextAgenda) return current
+          dirtyRef.current = false
+          return saved
+        })
+        setSaveError('')
+      } catch (err) {
+        setSaveError(err.message || 'Could not save the agenda. Please try again.')
+      } finally {
+        setSaving(false)
+      }
     }, 700)
   }
 
@@ -307,7 +329,37 @@ export default function AgendaEditorPage() {
 
   async function handleGenerate() {
     cancelPendingSave()
-    refresh(await generateAgenda(activeMeetingId, agenda))
+    await runAgendaAction(() => generateAgenda(activeMeetingId, agenda))
+  }
+
+  async function runAgendaAction(action) {
+    setSaving(true)
+    try {
+      refresh(await action())
+      setSaveError('')
+    } catch (err) {
+      setSaveError(err.message || 'Could not save the agenda. Please try again.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleMeetingChange(event) {
+    const id = Number(event.target.value)
+    if (dirtyRef.current && agenda) {
+      cancelPendingSave()
+      try {
+        setSaving(true)
+        await persistAgenda(activeMeetingId, agenda)
+        dirtyRef.current = false
+      } catch (err) {
+        setSaveError(err.message)
+        return
+      } finally {
+        setSaving(false)
+      }
+    }
+    setActiveMeetingId(id)
   }
 
   // Unlike Auto-Generate (which preserves the Theme/Word of Day/Meaning/
@@ -320,7 +372,7 @@ export default function AgendaEditorPage() {
       return
     }
     cancelPendingSave()
-    refresh(await generateAgenda(activeMeetingId, null))
+    await runAgendaAction(() => generateAgenda(activeMeetingId, null))
   }
 
   function handleHeaderChange(field, value) {
@@ -379,33 +431,24 @@ export default function AgendaEditorPage() {
 
   async function handleAddRow() {
     cancelPendingSave()
-    refresh(await addAgendaRow(activeMeetingId, agenda))
+    await runAgendaAction(() => addAgendaRow(activeMeetingId, agenda))
   }
 
   async function handleRemoveRow(itemId) {
     cancelPendingSave()
-    refresh(await removeAgendaRow(activeMeetingId, agenda, itemId))
+    await runAgendaAction(() => removeAgendaRow(activeMeetingId, agenda, itemId))
   }
 
   async function handleSend() {
     cancelPendingSave()
-    refresh(await sendAgendaToMembers(activeMeetingId, agenda))
+    await runAgendaAction(() => sendAgendaToMembers(activeMeetingId, agenda))
   }
 
   const changeSummary = agenda ? getAgendaChangeSummary(agenda) : null
   const activeMeeting = meetings.find((m) => m.id === activeMeetingId)
   const isPast = (activeMeeting?.hoursUntilMeeting ?? 0) < 0
 
-  // Meetings load oldest-first (see getMeetings). Rotating the list so
-  // the next upcoming meeting leads means the VPE lands on it without
-  // scrolling the tab strip — past meetings (rarely reopened, since
-  // they're read-only) fall to the end instead of leading.
-  const upcomingMeeting = findNextActiveMeeting(meetings)
-  const upcomingIndex = upcomingMeeting ? meetings.findIndex((m) => m.id === upcomingMeeting.id) : -1
-  const orderedMeetings =
-    upcomingIndex > 0
-      ? [...meetings.slice(upcomingIndex), ...meetings.slice(0, upcomingIndex)]
-      : meetings
+  const orderedMeetings = sortAgendaMeetings(meetings)
 
   if (!activeMeeting) {
     return (
@@ -493,30 +536,18 @@ export default function AgendaEditorPage() {
           </div>
         </div>
 
-        {/* Meeting tabs */}
-        <div className="mt-6 flex gap-2 overflow-x-auto">
-          {orderedMeetings.map((m) => {
-            const active = m.id === activeMeetingId
-            return (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => setActiveMeetingId(m.id)}
-                className={`shrink-0 rounded-2xl border px-4 py-2.5 text-left transition ${
-                  active
-                    ? 'border-primary bg-primary text-cream'
-                    : 'border-accent/30 bg-white text-ink hover:border-primary/50'
-                }`}
-              >
-                <p className="text-sm font-semibold">{m.label}</p>
-                <p className={`text-xs ${active ? 'text-cream/80' : 'text-ink/50'}`}>
-                  {m.dateLabel}
-                  {m.cancelled ? ' · Cancelled' : ''}
-                </p>
-              </button>
-            )
-          })}
+        <div className="mt-6 max-w-md">
+          <label htmlFor="agenda-meeting-date" className={headerLabelClass}>Meeting date</label>
+          <select id="agenda-meeting-date" value={activeMeetingId} onChange={handleMeetingChange}
+            disabled={saving} className={headerInputClass}>
+            {orderedMeetings.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.date ? new Date(`${m.date}T00:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) : 'Undated'} — {m.label}{m.cancelled ? ' · Cancelled' : ''}
+              </option>
+            ))}
+          </select>
         </div>
+        {saveError && <p role="alert" className="mt-3 text-sm text-red-700">{saveError}</p>}
 
         {activeMeeting.cancelled ? (
           <div className="mt-6">
@@ -640,16 +671,9 @@ export default function AgendaEditorPage() {
                       className={headerInputClass}
                     />
                   </div>
-                  <div>
-                    <label className={headerLabelClass}>Venue</label>
-                    <input
-                      type="text"
-                      disabled={isPast}
-                      value={agenda.venue}
-                      onChange={(e) => handleHeaderChange('venue', e.target.value)}
-                      placeholder="e.g. AB1 103"
-                      className={headerInputClass}
-                    />
+                  <div className="sm:col-span-2">
+                    <p className="mb-3 text-xs text-ink/50">The assigned SAA sets meeting logistics. You can override them here.</p>
+                    <MeetingModeFields prefix="agenda" value={agenda} onChange={handleHeaderChange} disabled={isPast} />
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>

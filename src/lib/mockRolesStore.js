@@ -8,10 +8,14 @@
 //
 // Function names are unchanged from the old localStorage-backed version.
 
-import { roleCatalog, DEFAULT_ROLE_IDS } from '../data/roleCatalog.js'
+import { getRoleDefinition, meetingRoleDefinitions, getDefaultMeetingRoleIds } from '../data/roleCatalog.js'
 import { pushNotification } from './mockNotificationsStore.js'
 import { getAccount, hasExcomRole } from './mockAuth.js'
+import { ADD_SPEAKER_VALUE, numberedRole, pairAssignmentSnapshot, evaluatorManagedWithSpeaker } from './speakerPairs.js'
 import { supabase } from './supabaseClient.js'
+import { getClubConfigurations } from './clubConfigurations.js'
+import { getUpcomingBookingMeetings } from './meetingBooking.js'
+import { clubDayEnd } from './clubSchedule.js'
 import {
   getMembers,
   getRoleHistory,
@@ -131,27 +135,13 @@ export async function getRealNotificationsFor(email) {
 }
 
 function roleName(roleId) {
-  return roleCatalog.find((r) => r.id === roleId)?.name ?? roleId
+  return getRoleDefinition(roleId)?.name ?? roleId
 }
 
-// Every role actually on this meeting, resolved to a display
-// { id, name, description } — known roleCatalog entries first (in
-// catalog order), then any one-off custom role the VPE typed in via
-// Role Management's "Other…" add option. A custom role was never added
-// to roleCatalog, so there's nothing to look up for it — its role_id
-// *is* the typed display text (same fallback roleName() above already
-// relies on), which is why it's safe to use directly as `name` here.
-// Used instead of filtering roleCatalog directly so a custom role
-// actually shows up (a plain roleCatalog.filter(...) would never see
-// it, since it's not in that list at all).
+// Resolve standard roles, dynamically numbered speaker/evaluator pairs, and
+// custom roles. Pairs stay in numeric order even beyond the starter catalog.
 export function getMeetingRoleEntries(meetingRoles) {
-  const presentIds = Object.keys(meetingRoles ?? {})
-  const known = roleCatalog.filter((role) => presentIds.includes(role.id))
-  const knownIds = new Set(known.map((r) => r.id))
-  const custom = presentIds
-    .filter((id) => !knownIds.has(id))
-    .map((id) => ({ id, name: id, description: 'Custom role' }))
-  return [...known, ...custom]
+  return meetingRoleDefinitions(Object.keys(meetingRoles ?? {}))
 }
 
 function formatDateLabel(meetingDate) {
@@ -246,7 +236,7 @@ async function fetchRawViews() {
   const account = getAccount()
   const clubId = account?.clubId
   const [{ data: meetings }, { data: assignments }] = await Promise.all([
-    supabase.from('meetings').select('*').eq('club_id', clubId).order('meeting_date', { ascending: true }),
+    supabase.from('meetings').select('*, clubs(timezone)').eq('club_id', clubId).order('meeting_date', { ascending: true }),
     supabase.from('meeting_role_assignments').select('*').eq('club_id', clubId),
   ])
 
@@ -269,7 +259,7 @@ async function fetchRawViews() {
     // always rounds toward -Infinity, so it goes negative the instant
     // midnight actually passes.
     const hoursUntilMeeting = m.meeting_date
-      ? Math.floor((new Date(`${m.meeting_date}T23:59:59`).getTime() - Date.now()) / 3600000)
+      ? Math.floor((clubDayEnd(m.meeting_date, m.clubs?.timezone ?? 'UTC').getTime() - Date.now()) / 3600000)
       : null
     const autoAssignCutoff = getAutoAssignCutoff(m.meeting_date)
 
@@ -280,6 +270,7 @@ async function fetchRawViews() {
       date: m.meeting_date,
       dateLabel: formatDateLabel(m.meeting_date),
       time: m.time,
+      timezone: m.clubs?.timezone ?? 'UTC',
       finalized: m.finalized,
       cancelled: m.cancelled,
       cancelReason: m.cancel_reason,
@@ -301,7 +292,7 @@ async function getMeetingRaw(meetingId) {
 // Client catch-up for the cutoff two days before the meeting.
 // The scheduled function also runs when nobody is online.
 // Scoped to only ever the single next active meeting — members can
-// self-select roles through the term end, but auto-assign must never
+// self-select roles within the configured booking window, but auto-assign must never
 // reach ahead into meeting #2 or #3 just because their own cutoff
 // happens to have passed too (e.g. the VPE falling behind on finalizing
 // meeting #1). Bounded to a recent window on top of that — otherwise a
@@ -363,6 +354,10 @@ async function fillFixedOfficerRoles(views) {
 }
 
 export async function getMeetings() {
+  if (getAccount()?.clubId) {
+    const { error } = await supabase.rpc('ensure_upcoming_club_meetings')
+    if (error) throw new Error(error.message || 'Could not prepare the upcoming meeting schedule.')
+  }
   let views = await fetchRawViews()
   // hasExcomRole('VPE') already covers President too (superuser rule).
   if (hasExcomRole('VPE')) {
@@ -389,7 +384,15 @@ export async function selectRole(meetingId, roleId) {
   if (!membership.isActive) {
     throw new Error('Your membership is inactive — contact the Treasurer to renew.')
   }
-  const meeting = await getMeeting(meetingId)
+  const [meetings, configurations] = await Promise.all([
+    getMeetings(), getClubConfigurations(account?.clubId),
+  ])
+  const meeting = meetings.find((candidate) => candidate.id === meetingId)
+  if (!getUpcomingBookingMeetings(meetings, configurations.bookingMeetingCount, new Date(), configurations.timezone).some((candidate) => candidate.id === meetingId)) {
+    throw new Error(`Booking is open for the next ${configurations.bookingMeetingCount} upcoming meetings only.`)
+  }
+  if (meeting.finalized) throw new Error('Roles for this meeting are finalized.')
+  if (meeting.myRoleIds?.length) throw new Error('You already have a role for this meeting.')
   // .eq('status', 'open') + .select() aren't just belt-and-braces here —
   // without them a role someone else just claimed (or that RLS silently
   // refuses because it's no longer 'open') updates zero rows with NO
@@ -401,15 +404,16 @@ export async function selectRole(meetingId, roleId) {
     .from('meeting_role_assignments')
     .update({ status: 'taken', taken_by_name: account?.name, taken_by_email: account?.email, is_override: false })
     .eq('meeting_id', meetingId)
+    .eq('club_id', account?.clubId)
     .eq('role_id', roleId)
     .eq('status', 'open')
     .select()
   if (error) {
     console.error('[mockRolesStore] selectRole failed:', error.message)
-    throw new Error('Could not select this role — check your permissions and try again.')
+    throw new Error(error.message || 'Could not select this role — please refresh and try again.')
   }
   if (!data || data.length === 0) {
-    throw new Error('This role was just taken by someone else — refresh and try another.')
+    throw new Error('This role or the booking window changed — refresh and try again.')
   }
   logAction(`You self-selected ${roleName(roleId)} for ${meeting.dateLabel}`)
   await scoreRoleSelfSelect(meeting, account)
@@ -519,40 +523,43 @@ export async function overrideRole(meetingId, roleId, { takenBy, takenByEmail })
   if (takenBy) await scoreExternalBooking(takenBy, takenByEmail, meeting.clubId)
 }
 
-// Lets the VPE add a role that isn't currently on this meeting at all —
-// e.g. a 4th+ speaker/evaluator pair for a speech-marathon meeting. Any
-// id from roleCatalog is valid; ignoreDuplicates so accidentally
-// re-adding an already-present role is a no-op, not an error.
+// Speaker changes use server-side numbering and a single transaction per pair.
 export async function addMeetingRole(meetingId, roleId) {
   const meeting = await getMeeting(meetingId)
-  const { error } = await supabase
-    .from('meeting_role_assignments')
-    .upsert(
-      { meeting_id: meetingId, role_id: roleId, status: 'open', club_id: getAccount()?.clubId },
-      { onConflict: 'meeting_id,role_id', ignoreDuplicates: true },
-    )
-  if (error) {
-    console.error('[mockRolesStore] addMeetingRole failed:', error.message)
-    throw new Error('Could not add this role — check your VPE permissions and try again.')
+  if (!meeting || meeting.finalized || meeting.cancelled) throw new Error('This meeting is unavailable or finalized.')
+  const numbered = numberedRole(roleId)
+  if (roleId === ADD_SPEAKER_VALUE || numbered?.kind === 'speaker') {
+    const { data, error } = await supabase.rpc('add_meeting_speaker_pair', { p_meeting_id: meetingId })
+    if (error) throw new Error(error.message || 'Could not add the speaker and evaluator.')
+    logAction(`VPE added Speaker ${data} and Evaluator ${data} to ${meeting.dateLabel}`)
+    return
   }
+  if (numbered?.kind === 'evaluator') throw new Error('Use Add a speaker to add a speaker and its evaluator together.')
+  const { error } = await supabase.from('meeting_role_assignments').upsert(
+    { meeting_id: meetingId, role_id: roleId, status: 'open', club_id: getAccount()?.clubId },
+    { onConflict: 'meeting_id,role_id', ignoreDuplicates: true },
+  )
+  if (error) throw new Error('Could not add this role — check your VPE permissions and try again.')
   logAction(`VPE added ${roleName(roleId)} to ${meeting.dateLabel}`)
 }
 
-// Removes a role from this meeting entirely — e.g. no Table Topics this
-// week. Unlike overrideRole (which reopens a role but keeps it on the
-// board), this deletes the row, so it stops showing up at all: on
-// Role Selection, on the Agenda's auto-generate, everywhere.
-export async function removeMeetingRole(meetingId, roleId) {
+export async function removeMeetingRole(meetingId, roleId, reviewedRoles) {
   const meeting = await getMeeting(meetingId)
-  const { error } = await supabase
-    .from('meeting_role_assignments')
-    .delete()
-    .eq('meeting_id', meetingId)
-    .eq('role_id', roleId)
-  if (error) {
-    console.error('[mockRolesStore] removeMeetingRole failed:', error.message)
-    throw new Error('Could not remove this role — check your VPE permissions and try again.')
+  if (!meeting || meeting.finalized || meeting.cancelled) throw new Error('This meeting is unavailable or finalized.')
+  const numbered = numberedRole(roleId)
+  if (numbered?.kind === 'speaker') {
+    const { error } = await supabase.rpc('remove_meeting_speaker_pair', {
+      p_meeting_id: meetingId, p_speaker_number: numbered.number,
+      p_expected_assignments: pairAssignmentSnapshot(reviewedRoles ?? meeting.roles, roleId),
+    })
+    if (error) throw new Error(error.message || 'Could not remove the speaker and evaluator.')
+    logAction(`VPE removed Speaker ${numbered.number} and Evaluator ${numbered.number} from ${meeting.dateLabel}`)
+    return
   }
+  if (evaluatorManagedWithSpeaker(roleId, meeting.roles)) throw new Error('Remove the speaker to remove its evaluator together.')
+  const { error } = await supabase.from('meeting_role_assignments').delete()
+    .eq('meeting_id', meetingId).eq('club_id', getAccount()?.clubId).eq('role_id', roleId)
+  if (error) throw new Error('Could not remove this role — check your VPE permissions and try again.')
   logAction(`VPE removed ${roleName(roleId)} from ${meeting.dateLabel}`)
 }
 
@@ -831,7 +838,7 @@ export async function rescheduleMeeting(meetingId, newDate) {
 // early meetings get backfilled later, possibly out of order.
 export async function createMeetingForDate(date, time) {
   const clubId = getAccount()?.clubId
-  const meetings = await getMeetings()
+  const [meetings, configurations] = await Promise.all([getMeetings(), getClubConfigurations(clubId)])
   const position = meetings.filter((m) => m.date && m.date < date).length + 1
   const label = `Meeting ${position}`
   const { data, error } = await supabase
@@ -845,7 +852,7 @@ export async function createMeetingForDate(date, time) {
   }
   logAction(`Added ${label} for ${formatDateLabel(date)}`)
 
-  // Every role in DEFAULT_ROLE_IDS gets a real row from the start — not
+  // Every configured role gets a real row from the start — not
   // just PO/SAA, and buildRolesObject no longer synthesizes an 'open'
   // entry for a role with no row (that used to paper over a role
   // missing a row entirely, which broke every write path — selectRole,
@@ -859,7 +866,7 @@ export async function createMeetingForDate(date, time) {
   for (const roleId of VPE_ONLY_ROLE_IDS) {
     fixedAssignees[roleId] = await resolveFixedRoleAssignee(roleId, clubId)
   }
-  const rows = DEFAULT_ROLE_IDS.map((roleId) => {
+  const rows = getDefaultMeetingRoleIds(configurations.defaultSpeakerCount).map((roleId) => {
     const assignee = fixedAssignees[roleId]
     return assignee?.name
       ? {

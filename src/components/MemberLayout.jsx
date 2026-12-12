@@ -155,7 +155,7 @@ export default function MemberLayout({ children }) {
 
   return (
     <div className="min-h-screen bg-cream">
-      <header className="sticky top-0 z-40 border-b border-accent/30 bg-cream/90 backdrop-blur print:hidden">
+      <header className="sticky top-[var(--back-navigation-height,0px)] z-40 border-b border-accent/30 bg-cream/90 backdrop-blur print:hidden">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex min-w-0 flex-wrap items-center gap-3">
             <Logo to={clubHomeLink} />

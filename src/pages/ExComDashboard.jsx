@@ -9,6 +9,7 @@ import {
   Inbox,
   ListChecks,
   MessageSquare,
+  Settings,
   UserCheck2,
   UserCog,
   UsersRound,
@@ -67,6 +68,7 @@ const quickActionsByRole = [
     actions: [
       { to: '/agenda-editor', label: 'Edit Agenda', icon: FileEdit },
       { to: '/role-management', label: 'View Role Status', icon: ListChecks },
+      { to: '/club-configurations', label: 'Club Configurations', icon: Settings },
       { to: '/assign-mentors', label: 'Assign Mentors', icon: GraduationCap },
       { to: '/manage-pathways', label: 'Manage Pathways', icon: GraduationCap },
     ],

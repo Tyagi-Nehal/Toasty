@@ -15,6 +15,7 @@ export default function LoginPage() {
 
   const needsRolePick =
     account?.status === 'approved' &&
+    !account.isClubAdmin &&
     (account.excomRoles?.length ?? 0) > 1 &&
     !getActiveRoleOverride()
 

@@ -1,23 +1,20 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import {
   TrendingUp,
   CalendarDays,
-  Check,
-  X,
-  ArrowRight,
-  CheckCircle2,
   Bell,
 } from 'lucide-react'
 import MemberLayout from '../components/MemberLayout.jsx'
+import UpcomingMeetingCard from '../components/UpcomingMeetingCard.jsx'
+import { getClubConfigurations } from '../lib/clubConfigurations.js'
+import { getUpcomingBookingMeetings } from '../lib/meetingBooking.js'
 import DeclineRoleModal from '../components/DeclineRoleModal.jsx'
 import MonthlyWinnersBanner from '../components/MonthlyWinnersBanner.jsx'
 import { getAccount } from '../lib/mockAuth.js'
 import {
-  VPE_ONLY_ROLE_IDS,
   acceptAutoAssignedRole,
   declineMyRole,
-  findNextActiveMeeting,
   getMeetingRoleEntries,
   getMeetings,
 } from '../lib/mockRolesStore.js'
@@ -50,6 +47,8 @@ export default function MemberDashboard() {
   const account = getAccount()
   const firstName = account?.name?.split(' ')[0] ?? 'there'
   const location = useLocation()
+  const email = account?.email
+  const clubId = account?.clubId
 
   const [meetings, setMeetings] = useState([])
   const [loadingMeeting, setLoadingMeeting] = useState(true)
@@ -57,19 +56,29 @@ export default function MemberDashboard() {
   const [notifications, setNotifications] = useState(() => getNotifications())
   const [membership, setMembership] = useState(null)
   const [points, setPoints] = useState(0)
+  const [configurations, setConfigurations] = useState(null)
+  const [meetingError, setMeetingError] = useState('')
 
-  function refresh() {
-    getMeetings().then((fetched) => {
+  const refresh = useCallback(() => {
+    return Promise.all([getMeetings(), getClubConfigurations(clubId)]).then(([fetched, settings]) => {
       setMeetings(fetched)
-      setLoadingMeeting(false)
-    })
-    if (account?.email) getMemberMonthlyPoints(account.email).then(setPoints)
-  }
+      setConfigurations(settings)
+      setMeetingError('')
+    }).catch((err) => {
+      setConfigurations(null)
+      setMeetingError(err.message || 'Could not load upcoming meetings.')
+    }).finally(() => setLoadingMeeting(false))
+  }, [clubId])
 
   useEffect(() => {
     refresh()
-    if (account?.email) getRosterStatusForEmail(account.email).then(setMembership)
-  }, [])
+    window.addEventListener('focus', refresh)
+    if (email) {
+      getRosterStatusForEmail(email).then(setMembership)
+      getMemberMonthlyPoints(email).then(setPoints)
+    }
+    return () => window.removeEventListener('focus', refresh)
+  }, [refresh, email])
 
   useEffect(() => {
     if (location.hash === '#notifications') {
@@ -82,17 +91,11 @@ export default function MemberDashboard() {
     setNotifications(getNotifications())
   }
 
-  const upcoming = findNextActiveMeeting(meetings)
-  // A shortage of role players can mean the VPE genuinely gives one
-  // person two roles for the same meeting — every one of them shows up
-  // here, not just the first.
-  const myRoles = upcoming
-    ? getMeetingRoleEntries(upcoming.roles).filter((r) => upcoming.myRoleIds?.includes(r.id))
-    : []
+  const upcomingMeetings = getUpcomingBookingMeetings(meetings, configurations?.bookingMeetingCount ?? 0, new Date(), configurations?.timezone)
 
-  async function handleAccept(roleId) {
+  async function handleAccept(meetingId, roleId) {
     try {
-      await acceptAutoAssignedRole(upcoming.id, roleId)
+      await acceptAutoAssignedRole(meetingId, roleId)
       refresh()
     } catch (err) {
       window.alert(err.message)
@@ -101,7 +104,7 @@ export default function MemberDashboard() {
 
   async function handleDeclineConfirm() {
     try {
-      await declineMyRole(upcoming.id, declineTarget)
+      await declineMyRole(declineTarget.meeting.id, declineTarget.roleId)
       refresh()
       setDeclineTarget(null)
     } catch (err) {
@@ -127,7 +130,7 @@ export default function MemberDashboard() {
           )}
         </div>
         <p className="mt-1 text-sm text-ink/60">
-          Here's what's happening in your club this week.
+          Plan ahead for your club’s upcoming meetings.
         </p>
         {membership && (
           <p className="mt-1 text-xs text-ink/50">
@@ -165,123 +168,17 @@ export default function MemberDashboard() {
               </p>
             </div>
 
-            {/* Upcoming meeting card */}
-            <div className="rounded-3xl border border-accent/30 bg-white p-6">
-              <div className="flex items-center gap-2 text-sm font-semibold text-primary">
-                <CalendarDays size={16} />
-                Upcoming Meeting
-              </div>
-
-              {loadingMeeting ? (
-                <p className="mt-3 text-sm text-ink/50">Loading...</p>
-              ) : !upcoming ? (
-                <p className="mt-3 text-sm text-ink/50">No upcoming meeting scheduled yet.</p>
-              ) : (
-                <>
-                  <p className="mt-2 text-lg font-bold text-ink">
-                    {upcoming.dateLabel}
-                    {upcoming.time ? `, ${upcoming.time}` : ''}
-                  </p>
-
-                  {myRoles.length === 0 ? (
-                    <div className="mt-4 rounded-2xl bg-cream p-4">
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div>
-                          <p className="text-sm text-ink/60">My Role</p>
-                          <p className="font-semibold text-ink/50">
-                            {upcoming.pastCutoff
-                              ? 'No role assigned for this meeting'
-                              : 'Please select a role for the next meeting'}
-                          </p>
-                        </div>
-                        <Link
-                          to="/roles"
-                          className="flex items-center gap-1 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-cream shadow-md shadow-primary/20 transition hover:bg-primary-dark"
-                        >
-                          Select a Role
-                          <ArrowRight size={14} />
-                        </Link>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="mt-4 space-y-3">
-                      {myRoles.map((role) => {
-                        const entry = upcoming.roles[role.id]
-                        const isVpeOnlyRole = VPE_ONLY_ROLE_IDS.includes(role.id)
-                        return (
-                          <div key={role.id} className="rounded-2xl bg-cream p-4">
-                            <div className="flex flex-wrap items-center justify-between gap-3">
-                              <div>
-                                <p className="text-sm text-ink/60">My Role</p>
-                                <p className="font-semibold text-ink">{role.name}</p>
-                                {entry.status === 'auto' && (
-                                  <p className="mt-1 text-xs font-medium text-primary">
-                                    {isVpeOnlyRole
-                                      ? 'Assigned by the VPE'
-                                      : entry.isOverride
-                                        ? 'Auto-assigned by VPE'
-                                        : `Auto-assigned${entry.acceptedAt ? ' · Confirmed' : ' · Awaiting your response'}`}
-                                  </p>
-                                )}
-                              </div>
-                              {!isVpeOnlyRole &&
-                                entry.status === 'auto' &&
-                                !entry.acceptedAt &&
-                                (membership && !membership.isActive ? (
-                                  <p className="text-xs font-medium text-ink/50">
-                                    Your membership is inactive — contact the Treasurer to renew.
-                                  </p>
-                                ) : (
-                                  <div className="flex gap-2">
-                                    <button
-                                      type="button"
-                                      onClick={() => handleAccept(role.id)}
-                                      className="flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-cream shadow-md shadow-primary/20 transition hover:bg-primary-dark"
-                                    >
-                                      <Check size={15} />
-                                      Accept
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => setDeclineTarget(role.id)}
-                                      className="flex items-center gap-1.5 rounded-full border border-accent/50 px-4 py-2 text-sm font-semibold text-ink/70 transition hover:bg-white"
-                                    >
-                                      <X size={15} />
-                                      Decline
-                                    </button>
-                                  </div>
-                                ))}
-                              {!isVpeOnlyRole && entry.status === 'auto' && entry.acceptedAt && (
-                                <span className="flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary">
-                                  <CheckCircle2 size={14} />
-                                  You're all set
-                                </span>
-                              )}
-                              {!isVpeOnlyRole &&
-                                entry.status === 'taken' &&
-                                (membership && !membership.isActive ? (
-                                  <p className="text-xs font-medium text-ink/50">
-                                    Your membership is inactive — contact the Treasurer to renew.
-                                  </p>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    onClick={() => setDeclineTarget(role.id)}
-                                    className="flex items-center gap-1.5 rounded-full border border-accent/50 px-4 py-2 text-sm font-semibold text-ink/70 transition hover:bg-white"
-                                  >
-                                    <X size={15} />
-                                    Decline
-                                  </button>
-                                ))}
-                            </div>
-                          </div>
-                        )
-                      })}
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
+            <section className="rounded-3xl border border-accent/30 bg-white p-6">
+              <h2 className="flex items-center gap-2 text-sm font-semibold text-primary"><CalendarDays size={16} />Upcoming Meetings</h2>
+              {configurations && <p className="mt-2 text-xs text-ink/50">Booking window: next {configurations.bookingMeetingCount} scheduled meetings.</p>}
+              {loadingMeeting ? <p className="mt-3 text-sm text-ink/50">Loading…</p>
+                : meetingError ? <div className="mt-3 text-sm text-red-700"><p role="alert">{meetingError}</p><button type="button" onClick={refresh} className="mt-2 font-semibold text-primary">Try again</button></div>
+                  : upcomingMeetings.length === 0 ? <p className="mt-3 text-sm text-ink/50">No upcoming meetings scheduled yet.</p>
+                    : <div className="mt-4 space-y-4">{upcomingMeetings.map((meeting) => (
+                      <UpcomingMeetingCard key={meeting.id} meeting={meeting} membership={membership}
+                        onAccept={handleAccept} onDecline={(selected, roleId) => setDeclineTarget({ meeting: selected, roleId })} />
+                    ))}</div>}
+            </section>
           </div>
 
           {/* Notifications panel */}
@@ -340,11 +237,11 @@ export default function MemberDashboard() {
         </div>
       </div>
 
-      {declineTarget && upcoming && (
+      {declineTarget && (
         <DeclineRoleModal
-          roleName={myRoles.find((r) => r.id === declineTarget)?.name ?? ''}
-          meetingLabel={`${upcoming.dateLabel}, ${upcoming.time}`}
-          hoursUntilMeeting={upcoming.hoursUntilMeeting ?? 999}
+          roleName={getMeetingRoleEntries(declineTarget.meeting.roles).find((role) => role.id === declineTarget.roleId)?.name ?? ''}
+          meetingLabel={`${declineTarget.meeting.dateLabel}, ${declineTarget.meeting.time}`}
+          hoursUntilMeeting={declineTarget.meeting.hoursUntilMeeting ?? 999}
           onClose={() => setDeclineTarget(null)}
           onConfirm={handleDeclineConfirm}
         />

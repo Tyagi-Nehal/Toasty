@@ -4,6 +4,7 @@ import { AlertCircle, CheckCircle2, Landmark } from 'lucide-react'
 import PublicNavbar from '../components/PublicNavbar.jsx'
 import Footer from '../components/Footer.jsx'
 import { submitClubRegistration } from '../lib/mockClubRegistry.js'
+import TimezoneSelect from '../components/TimezoneSelect.jsx'
 
 const initialForm = {
   name: '',
@@ -19,6 +20,7 @@ const initialForm = {
   meetingDay: '',
   meetingTime: '6:00 PM',
   meetingLocation: '',
+  timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
 }
 
 const weekdays = [
@@ -200,6 +202,12 @@ export default function RegisterClubPage() {
                 </div>
               </div>
 
+              <div>
+                <label htmlFor="club-timezone" className="text-sm font-medium text-ink">Club timezone</label>
+                <TimezoneSelect id="club-timezone" value={form.timezone} onChange={handleChange}
+                  className="mt-1.5 w-full rounded-xl border border-accent/40 bg-cream px-4 py-2.5 text-sm text-ink" />
+                <p className="mt-1.5 text-xs text-ink/50">Meeting dates, times, and booking availability use this timezone for every member.</p>
+              </div>
               {fields.map((field) => (
                 <div key={field.key}>
                   <label htmlFor={field.key} className="text-sm font-medium text-ink">

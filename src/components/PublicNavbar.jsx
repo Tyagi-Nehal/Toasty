@@ -18,7 +18,7 @@ const memberPageLinks = [
 // relocated from cards at the bottom of the page).
 export default function PublicNavbar({ showClubLinks = false, showMemberPageLinks = false }) {
   return (
-    <header className="sticky top-0 z-40 border-b border-accent/30 bg-cream/90 backdrop-blur">
+    <header className="sticky top-[var(--back-navigation-height,0px)] z-40 border-b border-accent/30 bg-cream/90 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
         <Logo />
         <nav className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1 sm:gap-x-5">

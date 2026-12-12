@@ -1,0 +1,60 @@
+import test, { after } from 'node:test'
+import assert from 'node:assert/strict'
+import { createServer } from 'vite'
+
+// Execute the actual agenda generator with isolated persistence and role data.
+// No Supabase requests or real club records are involved.
+const originalStorage = globalThis.localStorage
+const memory = new Map()
+globalThis.localStorage = { getItem: (key) => memory.get(key) ?? null, setItem: (key, value) => memory.set(key, value) }
+globalThis.__toastyAgendaFixture = { regularMeetingTime: '17:00', venue: 'Club room' }
+const modules = {
+  './supabaseClient.js': `export const supabase = { rpc: async (_name, { p_row }) => ({data: [{...p_row, updated_at: new Date().toISOString()}], error: null}) }`,
+  './mockRolesStore.js': `export async function getMeeting(id) { return {id, dateLabel:'Thursday, 17 Dec', roles:{saa:{takenBy:'SAA'}, po:{takenBy:'President'}, tmod:{takenBy:'TMOD'}}} }`,
+  './mockNotificationsStore.js': `export function pushNotification() {}`,
+  './mockAuth.js': `export function getAccount() {return {clubId:'fixture'}}; export function hasExcomRole(){return true}`,
+  './clubConfigurations.js': `export async function getClubConfigurations() {return globalThis.__toastyAgendaFixture}`,
+}
+const server = await createServer({
+  configFile: false, cacheDir: 'node_modules/.cache/agenda-generation-tests', server: { middlewareMode: true, hmr: false, ws: false },
+  plugins: [{
+    name: 'isolated-agenda-fixtures',
+    enforce: 'pre',
+    resolveId(source) {
+      const key = Object.keys(modules).find((candidate) => source === candidate || source.endsWith(`/src/lib/${candidate.slice(2)}`))
+      if (key) return `\0agenda-fixture:${key}`
+    },
+    load(id) { if (id.startsWith('\0agenda-fixture:')) return modules[id.slice('\0agenda-fixture:'.length)] },
+  }],
+})
+after(async () => {
+  await server.close()
+  if (originalStorage === undefined) delete globalThis.localStorage
+  else globalThis.localStorage = originalStorage
+  delete globalThis.__toastyAgendaFixture
+})
+const { generateAgenda } = await server.ssrLoadModule('/src/lib/mockAgendaStore.js')
+
+test('5 PM club meetings generate networking 4:45–5:00 PM and then the SAA segment', async () => {
+  const agenda = await generateAgenda(101, null)
+  assert.equal(agenda.overallStartTime, '04:45 PM')
+  assert.equal(agenda.items[0].segment, 'Networking')
+  assert.equal(agenda.items[0].startTime, '04:45 PM')
+  assert.equal(agenda.items[0].endTime, '05:00 PM')
+  assert.equal(agenda.items[1].startTime, '05:00 PM')
+  assert.equal(agenda.venue, 'Club room')
+  assert.equal(agenda.items[1].name, 'TM SAA')
+  assert.deepEqual(agenda.items[1].roleIds, ['saa'])
+  const officerRows = agenda.items.filter((item) => item.rolePlayer === 'PO')
+  assert.equal(officerRows.length, 2)
+  assert.ok(officerRows.every((item) => item.name === 'TM President' && item.roleIds[0] === 'po'))
+})
+
+test('morning schedules work and an existing VPE start-time override is preserved', async () => {
+  globalThis.__toastyAgendaFixture.regularMeetingTime = '09:00'
+  assert.equal((await generateAgenda(102, null)).overallStartTime, '08:45 AM')
+  const overridden = await generateAgenda(103, { overallStartTime: '06:10 PM', theme: 'Custom theme' })
+  assert.equal(overridden.overallStartTime, '06:10 PM')
+  assert.equal(overridden.items[0].startTime, '06:10 PM')
+  assert.equal(overridden.theme, 'Custom theme')
+})

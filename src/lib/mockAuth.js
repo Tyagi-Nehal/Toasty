@@ -1,3 +1,4 @@
+import { hasClubAdminAccess } from './clubAdmin.js'
 import { getRolesForEmail, getNamesByRoleForEmail, ASSOCIATE_ELIGIBLE_ROLES } from './mockExcomRegistry.js'
 import { verifyPresident, setActiveClub } from './mockClubRegistry.js'
 import { getOrCreateSignupStatus } from './mockMemberSignups.js'
@@ -99,11 +100,13 @@ export async function syncAccountFromSupabaseUser(user) {
     }
   }
 
+  const isClubAdmin = status === 'approved' && await hasClubAdminAccess(clubId)
   const account = {
     name: resolvedName,
     email,
     status,
-    excomRoles: roles,
+    excomRoles: isClubAdmin ? ['Admin', ...roles] : roles,
+    isClubAdmin,
     excomRoleNames,
     appliedForExcom,
     clubId,
@@ -170,6 +173,7 @@ export function clearActiveRoleOverride() {
 // The role shown in the header badge etc. — the active override if one's
 // set, otherwise just the first (or only) role on the account.
 export function getDisplayRole(account) {
+  if (account?.isClubAdmin) return 'Admin'
   const override = getActiveRoleOverride()
   if (override && account?.excomRoles?.includes(override)) return override
   return account?.excomRoles?.[0] ?? null
@@ -189,6 +193,7 @@ function matchesRole(heldRole, wantedRole) {
 export function hasExcomRole(role) {
   const account = getAccount()
   if (!account) return false
+  if (account.status === 'approved' && account.clubId && account.isClubAdmin) return true
   if (account.excomRoles?.includes('President')) return true
   const override = getActiveRoleOverride()
   if (override && account.excomRoles?.length > 1) return matchesRole(override, role)

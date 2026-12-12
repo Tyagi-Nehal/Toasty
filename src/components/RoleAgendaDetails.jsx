@@ -1,55 +1,76 @@
-import { useEffect, useRef, useState } from 'react'
-import { supabase } from '../lib/supabaseClient.js'
+import { useEffect, useState } from 'react'
+import MeetingModeFields from './MeetingModeFields.jsx'
+import { getAgenda, saveRoleAgendaDetails } from '../lib/mockAgendaStore.js'
+import { hasMeetingLink, isMeetingLink } from '../lib/agendaDetails.js'
 
-export default function RoleAgendaDetails({ meetingId, roleId }) {
-  const [value, setValue] = useState('')
-  const [meaning, setMeaning] = useState('')
-  const [loading, setLoading] = useState(true)
+export default function RoleAgendaDetails({ meeting, roleId }) {
+  const [draft, setDraft] = useState(null)
   const [saving, setSaving] = useState(false)
+  const [message, setMessage] = useState('')
   const [error, setError] = useState('')
-  const [saved, setSaved] = useState(false)
-  const pending = useRef(false)
-  const isTheme = roleId === 'tmod'
+  const supported = ['saa', 'tmod', 'grammarian'].includes(roleId)
   useEffect(() => {
-    let stopped = false
-    supabase.from('agendas').select('theme,word_of_day,meaning').eq('meeting_id', meetingId).maybeSingle()
-      .then(({ data, error: failure }) => {
-        if (stopped) return
-        if (failure) { setError('Could not load meeting details. Refresh the page to try again.'); return }
-        setValue((isTheme ? data?.theme : data?.word_of_day) ?? '')
-        setMeaning(data?.meaning ?? '')
-        setLoading(false)
-      }).catch(() => { if (!stopped) setError('Could not load meeting details. Refresh the page to try again.') })
-    return () => { stopped = true }
-  }, [meetingId, isTheme])
-  async function submit(event) {
-    event.preventDefault()
-    if (pending.current) return
-    pending.current = true; setSaving(true); setError(''); setSaved(false)
-    try {
-      if (!value.trim() || (!isTheme && !meaning.trim())) { setError('Please complete the fields before saving.'); return }
-      const { error: failure } = await supabase.rpc('save_role_agenda_details', {
-        p_meeting_id: meetingId, p_role: roleId, p_value: value.trim(), p_meaning: isTheme ? '' : meaning.trim(),
-      })
-      if (failure) throw failure
-      setSaved(true)
-    } catch (failure) {
-      setError(failure.code === 'P0001' ? failure.message : 'Could not save. Please refresh and check that this role is still assigned to you.')
-    } finally { pending.current = false; setSaving(false) }
+    if (!supported) return
+    let cancelled = false
+    getAgenda(meeting.id).then((agenda) => {
+      if (!cancelled) setDraft(agenda ?? { theme: '', wordOfDay: '', meaning: '', meetingMode: 'Offline', meetingLink: '', venue: '' })
+    }).catch(() => { if (!cancelled) setError('Could not load agenda details. Please try again.') })
+    return () => { cancelled = true }
+  }, [meeting.id, supported])
+  if (!supported) return null
+
+  function update(field, value) {
+    setDraft((previous) => ({ ...previous, [field]: value }))
+    setMessage('')
+    setError('')
   }
-  const inputClass = 'mt-1 block w-full rounded-xl border border-accent/40 bg-cream px-3 py-2 text-sm'
-  return <form onSubmit={submit} className="mt-4 border-t border-accent/30 pt-4">
-    <fieldset disabled={loading || saving} className="space-y-3">
-      <label className="block text-sm font-semibold">{isTheme ? 'Meeting theme' : 'Word of the Day'}
-        <input required maxLength={200} value={value} onChange={(event) => { setValue(event.target.value); setSaved(false) }} className={inputClass} />
-      </label>
-      {!isTheme && <label className="block text-sm font-semibold">Meaning
-        <textarea required maxLength={2000} rows={3} value={meaning} onChange={(event) => { setMeaning(event.target.value); setSaved(false) }} className={inputClass} />
-      </label>}
-      <button className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">{loading ? 'Loading…' : saving ? 'Saving…' : isTheme ? 'Save theme' : 'Save Word of the Day'}</button>
-      <p className="text-xs text-ink/60">Saved details appear in this meeting’s agenda. The VPE can also edit them.</p>
-    </fieldset>
-    {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
-    {saved && <p role="status" className="mt-2 text-sm text-primary">Saved to the meeting agenda.</p>}
-  </form>
+  async function save(event) {
+    event.preventDefault()
+    if (roleId === 'saa' && hasMeetingLink(draft.meetingMode) && !isMeetingLink(draft.meetingLink)) {
+      setError('Enter a valid meeting link starting with https:// or http://.')
+      return
+    }
+    setSaving(true)
+    setError('')
+    try {
+      await saveRoleAgendaDetails(meeting.id, roleId, draft)
+      setMessage('Saved to the agenda. The VPE can override these details.')
+    } catch (err) {
+      setError(err.message || 'Could not save agenda details.')
+    } finally {
+      setSaving(false)
+    }
+  }
+  const disabled = saving || meeting.cancelled || (meeting.hoursUntilMeeting ?? -1) < 0
+  const prefix = `role-${meeting.id}-${roleId}`
+  const inputClass = 'mt-1 w-full rounded-lg border border-accent/30 bg-white px-3 py-2 text-sm text-ink disabled:opacity-60'
+  return (
+    <form onSubmit={save} className="mt-4 border-t border-accent/20 pt-4" aria-label={`${roleId === 'saa' ? 'SAA' : roleId === 'tmod' ? 'TMOD' : 'Grammarian'} agenda details`}>
+      <p className="mb-3 text-xs text-ink/60">{roleId === 'saa' ? 'Set the meeting mode and logistics for the agenda.' : 'Add your role’s details to the agenda.'}</p>
+      {!draft ? <p className="text-sm text-ink/50">Loading agenda details…</p> : (
+        <>
+          {roleId === 'saa' ? <MeetingModeFields prefix={prefix} value={draft} onChange={update} disabled={disabled} /> : (
+            <div className="space-y-3">
+              <label className="block text-xs text-ink/60" htmlFor={`${prefix}-value`}>
+                {roleId === 'tmod' ? 'Theme' : 'Word Of The Day'}
+                <input id={`${prefix}-value`} required maxLength={200} disabled={disabled} className={inputClass}
+                  value={(roleId === 'tmod' ? draft.theme : draft.wordOfDay) || ''}
+                  onChange={(e) => update(roleId === 'tmod' ? 'theme' : 'wordOfDay', e.target.value)} />
+              </label>
+              {roleId === 'grammarian' && <label className="block text-xs text-ink/60" htmlFor={`${prefix}-meaning`}>
+                Meaning
+                <textarea id={`${prefix}-meaning`} required maxLength={2000} value={draft.meaning || ''} disabled={disabled}
+                  onChange={(e) => update('meaning', e.target.value)} className={inputClass} />
+              </label>}
+            </div>
+          )}
+          <button disabled={disabled} type="submit" className="mt-3 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-cream disabled:opacity-40">
+            {saving ? 'Saving…' : 'Save agenda details'}
+          </button>
+        </>
+      )}
+      {message && <p role="status" className="mt-2 text-xs text-primary">{message}</p>}
+      {error && <p role="alert" className="mt-2 text-xs text-red-700">{error}</p>}
+    </form>
+  )
 }

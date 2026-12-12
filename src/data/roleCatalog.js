@@ -1,12 +1,13 @@
-// Speaker/evaluator slots go up to 8 — enough headroom for a
-// speech-marathon-style meeting with more than the usual 3 pairs (a
-// specific ask: "the next meeting will be speech marathon only... 6
-// speakers"). Which of these actually exist on a given meeting is a
-// per-meeting choice made in Role Management (addMeetingRole/
-// removeMeetingRole in mockRolesStore.js) — this catalog is just the
-// menu of role *types* that can be added to a meeting, not a fixed set
-// every meeting has.
-const MAX_SPEAKER_SLOTS = 8
+import { numberedRole } from '../lib/speakerPairs.js'
+
+// Club defaults allow 1–8 pairs. Individual meetings can add further numbered
+// speaker/evaluator pairs dynamically through Role Management.
+export const MAX_SPEAKER_SLOTS = 8
+export const DEFAULT_SPEAKER_COUNT = 3
+
+export function isSpeakerCount(count) {
+  return Number.isInteger(count) && count >= 1 && count <= MAX_SPEAKER_SLOTS
+}
 
 export const roleCatalog = [
   {
@@ -72,25 +73,38 @@ export const roleCatalog = [
   },
 ]
 
-// The starter set a newly created meeting gets by default (createMeetingForDate
-// in mockRolesStore.js) — the standard weekly format, 3 speaker/evaluator
-// pairs. The VPE customizes per meeting from there via Role Management's
-// add/remove (any id in roleCatalog above, e.g. speaker-4 for a speech
-// marathon), so this is deliberately a subset, not the full catalog.
-export const DEFAULT_ROLE_IDS = [
-  'saa',
-  'po',
-  'tmod',
-  'ge',
-  'ttm',
-  'speaker-1',
-  'evaluator-1',
-  'speaker-2',
-  'evaluator-2',
-  'speaker-3',
-  'evaluator-3',
-  'timer',
-  'ah-counter',
-  'grammarian',
-  'listener',
-]
+// Each new meeting gets exactly the configured number of paired slots.
+// Per-meeting additions/removals remain available in Role Management.
+export function getDefaultMeetingRoleIds(speakerCount = DEFAULT_SPEAKER_COUNT) {
+  if (!isSpeakerCount(speakerCount)) throw new Error('Choose a whole number between 1 and 8 speakers.')
+  return roleCatalog.filter(({ id }) => {
+    const pair = id.match(/^(?:speaker|evaluator)-(\d+)$/)
+    return !pair || Number(pair[1]) <= speakerCount
+  }).map(({ id }) => id)
+}
+
+export const DEFAULT_ROLE_IDS = getDefaultMeetingRoleIds()
+
+export function getRoleDefinition(roleId) {
+  const known = roleCatalog.find((role) => role.id === roleId)
+  if (known) return known
+  const role = numberedRole(roleId)
+  if (!role) return null
+  return role.kind === 'speaker'
+    ? { id: roleId, name: `Prepared Speaker ${role.number}`, description: 'Delivers a prepared speech project.' }
+    : { id: roleId, name: `Individual Evaluator ${role.number}`, description: `Evaluates Prepared Speaker ${role.number}'s speech.` }
+}
+
+export function meetingRoleDefinitions(roleIds) {
+  const ids = new Set(roleIds)
+  const pairs = roleIds.filter((id) => numberedRole(id)).sort((a, b) => {
+    const left = numberedRole(a), right = numberedRole(b)
+    return left.number - right.number || (left.kind === 'speaker' ? -1 : 1)
+  }).map(getRoleDefinition)
+  const firstPair = roleCatalog.findIndex((role) => numberedRole(role.id))
+  const known = [...roleCatalog.slice(0, firstPair), ...pairs,
+    ...roleCatalog.slice(firstPair).filter((role) => !numberedRole(role.id))]
+    .filter((role) => ids.has(role.id))
+  const knownIds = new Set(known.map((role) => role.id))
+  return [...known, ...roleIds.filter((id) => !knownIds.has(id)).map((id) => ({ id, name: id, description: 'Custom role' }))]
+}

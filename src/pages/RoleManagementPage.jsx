@@ -18,7 +18,8 @@ import FinalizeConfirmModal from '../components/FinalizeConfirmModal.jsx'
 import CancelMeetingModal from '../components/CancelMeetingModal.jsx'
 import RescheduleMeetingModal from '../components/RescheduleMeetingModal.jsx'
 import CancelledMeetingNotice from '../components/CancelledMeetingNotice.jsx'
-import { roleCatalog } from '../data/roleCatalog.js'
+import { roleCatalog, getRoleDefinition } from '../data/roleCatalog.js'
+import { ADD_SPEAKER_VALUE, numberedRole, pairRoleIds, evaluatorManagedWithSpeaker } from '../lib/speakerPairs.js'
 import {
   VPE_ONLY_ROLE_IDS,
   addMeetingRole,
@@ -26,7 +27,6 @@ import {
   cancelMeeting,
   canFinalizeMeeting,
   finalizeMeeting,
-  findNextActiveMeeting,
   getMeetingRoleEntries,
   getMeetings,
   getNotifications,
@@ -40,6 +40,7 @@ import {
 } from '../lib/mockRolesStore.js'
 import { getMembers, scoringWeights } from '../lib/mockRosterStore.js'
 import { getAccount } from '../lib/mockAuth.js'
+import { defaultAgendaMeeting, sortAgendaMeetings } from '../lib/agendaDetails.js'
 
 const OTHER_ROLE_VALUE = '__other__'
 
@@ -100,17 +101,16 @@ export default function RoleManagementPage() {
   const [showReschedule, setShowReschedule] = useState(false)
   const [roleToAdd, setRoleToAdd] = useState('')
   const [customRoleName, setCustomRoleName] = useState('')
+  const [changingRoles, setChangingRoles] = useState(false)
 
   const activeMeeting = meetings.find((m) => m.id === activeMeetingId)
 
   function refresh() {
-    getMeetings().then((fetched) => {
+    const loadingMeetings = getMeetings().then((fetched) => {
       setMeetings(fetched)
-      // Default to the next active (not cancelled, not yet happened)
-      // meeting — not the first not-yet-finalized one, which can lag
-      // behind real dates, and not a cancelled meeting even if it's
-      // technically the chronologically-next row.
-      const upcoming = findNextActiveMeeting(fetched)
+      // Match the agenda editor: nearest non-cancelled date after today.
+      // Preserve the user's selection when role actions refresh the data.
+      const upcoming = defaultAgendaMeeting(fetched)
       setActiveMeetingId(
         (prev) => prev ?? upcoming?.id ?? fetched[fetched.length - 1]?.id ?? null,
       )
@@ -125,6 +125,7 @@ export default function RoleManagementPage() {
         [...local, ...real].sort((a, b) => new Date(b.time) - new Date(a.time)),
       )
     })
+    return loadingMeetings
   }
 
   useEffect(() => {
@@ -177,33 +178,36 @@ export default function RoleManagementPage() {
     // catalog entry to reference (see getMeetingRoleEntries), so the
     // display name and the role_id are the same string.
     const roleIdToAdd = roleToAdd === OTHER_ROLE_VALUE ? customRoleName.trim() : roleToAdd
-    if (!roleIdToAdd) return
+    if (!roleIdToAdd || changingRoles) return
+    setChangingRoles(true)
     try {
       await addMeetingRole(activeMeetingId, roleIdToAdd)
       setRoleToAdd('')
       setCustomRoleName('')
-      refresh()
+      await refresh()
     } catch (err) {
       window.alert(err.message)
+    } finally {
+      setChangingRoles(false)
     }
   }
 
   async function handleRemoveRole(role) {
-    const entry = activeMeeting.roles[role.id]
-    // Only ask for confirmation if removing this would actually discard
-    // a real assignment — an already-open, nobody-assigned role is
-    // harmless to remove outright.
-    if (
-      entry.status !== 'open' &&
-      !window.confirm(`Remove ${role.name}? ${entry.takenBy ? `${entry.takenBy}'s assignment will be lost.` : ''}`)
-    ) {
-      return
-    }
+    if (changingRoles) return
+    const reviewedRoles = activeMeeting.roles
+    const ids = pairRoleIds(role.id).filter((id) => reviewedRoles[id])
+    const assignments = ids.filter((id) => reviewedRoles[id].status !== 'open').map((id) =>
+      `${getRoleDefinition(id)?.name ?? id}: ${reviewedRoles[id].takenBy || reviewedRoles[id].takenByEmail || 'assigned role player'}`)
+    const names = ids.map((id) => getRoleDefinition(id)?.name ?? id).join(' and ')
+    if (assignments.length && !window.confirm(`Remove ${names}? These assignments will be lost:\n${assignments.join('\n')}`)) return
+    setChangingRoles(true)
     try {
-      await removeMeetingRole(activeMeetingId, role.id)
-      refresh()
+      await removeMeetingRole(activeMeetingId, role.id, reviewedRoles)
+      await refresh()
     } catch (err) {
       window.alert(err.message)
+    } finally {
+      setChangingRoles(false)
     }
   }
 
@@ -246,19 +250,9 @@ export default function RoleManagementPage() {
     )
   }
 
-  // Only the next 3 upcoming meetings are manageable here — further-out
-  // meetings are hidden entirely, since the sequential-finalize rule
-  // below makes them un-actionable anyway until closer. Past meetings
-  // stay visible for reference.
-  const upcomingMeetings = meetings.filter((m) => (m.hoursUntilMeeting ?? -1) >= 0)
-  const visibleMeetings = [
-    ...meetings.filter((m) => (m.hoursUntilMeeting ?? -1) < 0),
-    ...upcomingMeetings.slice(0, 3),
-  ]
+  const visibleMeetings = sortAgendaMeetings(meetings)
 
-  // Uses the full meetings list, not visibleMeetings — "previous meeting"
-  // must be the real chronological previous one, even if it's scrolled
-  // out of this page's visible window.
+  // Keep finalization eligibility based on the complete meeting sequence.
   const canFinalize = canFinalizeMeeting(meetings, activeMeetingId)
   const { filled, open, total, requiredOpen, phase } = getRoleFillSummary(activeMeeting)
   const fillPercent = total > 0 ? Math.round((filled / total) * 100) : 0
@@ -274,36 +268,27 @@ export default function RoleManagementPage() {
           Manage role assignments for upcoming meetings.
         </p>
 
-        {/* Meeting tabs */}
-        <div className="mt-6 flex gap-2 overflow-x-auto">
-          {visibleMeetings.map((m) => {
-            const active = m.id === activeMeetingId
-            const chip = tabChip(getRoleFillSummary(m), m.cancelled)
-            return (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => setActiveMeetingId(m.id)}
-                className={`shrink-0 rounded-2xl border px-4 py-2.5 text-left transition ${
-                  active
-                    ? 'border-primary bg-primary text-cream'
-                    : 'border-accent/30 bg-white text-ink hover:border-primary/50'
-                }`}
-              >
-                <p className="text-sm font-semibold">{m.label}</p>
-                <p className={`text-xs ${active ? 'text-cream/80' : 'text-ink/50'}`}>
-                  {m.dateLabel}
-                </p>
-                <span
-                  className={`mt-1.5 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                    active ? 'bg-white/20 text-cream' : chip.className
-                  }`}
-                >
-                  {chip.text}
-                </span>
-              </button>
-            )
-          })}
+        <div className="mt-6 max-w-lg">
+          <label htmlFor="role-status-meeting-date" className="text-xs font-medium text-ink/50">Meeting date</label>
+          <select
+            id="role-status-meeting-date"
+            value={activeMeetingId}
+            disabled={changingRoles}
+            onChange={(event) => setActiveMeetingId(Number(event.target.value))}
+            className="mt-1 w-full rounded-lg border border-accent/30 bg-white px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none"
+          >
+            {visibleMeetings.map((m) => {
+              const status = tabChip(getRoleFillSummary(m), m.cancelled)
+              const date = m.date
+                ? new Date(`${m.date}T00:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
+                : 'Undated'
+              return (
+                <option key={m.id} value={m.id}>
+                  {date} — {m.label} · {status.text}
+                </option>
+              )
+            })}
+          </select>
         </div>
 
         {activeMeeting.cancelled ? (
@@ -489,7 +474,7 @@ export default function RoleManagementPage() {
                               <button
                                 type="button"
                                 onClick={() => setOverrideTarget(role)}
-                                disabled={activeMeeting.finalized}
+                                disabled={activeMeeting.finalized || changingRoles}
                                 className="flex items-center gap-1 text-xs font-semibold text-primary hover:underline disabled:cursor-not-allowed disabled:opacity-40"
                               >
                                 <PencilLine size={12} />
@@ -498,7 +483,8 @@ export default function RoleManagementPage() {
                               <button
                                 type="button"
                                 onClick={() => handleRemoveRole(role)}
-                                disabled={activeMeeting.finalized}
+                                disabled={activeMeeting.finalized || changingRoles || evaluatorManagedWithSpeaker(role.id, activeMeeting.roles)}
+                                title={evaluatorManagedWithSpeaker(role.id, activeMeeting.roles) ? 'Remove the speaker to remove this pair' : undefined}
                                 aria-label={`Remove ${role.name}`}
                                 className="text-ink/30 transition hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-40"
                               >
@@ -544,7 +530,7 @@ export default function RoleManagementPage() {
                           <button
                             type="button"
                             onClick={() => setOverrideTarget(role)}
-                            disabled={activeMeeting.finalized}
+                            disabled={activeMeeting.finalized || changingRoles}
                             className="flex items-center gap-1 text-xs font-semibold text-primary disabled:cursor-not-allowed disabled:opacity-40"
                           >
                             <PencilLine size={12} />
@@ -553,7 +539,8 @@ export default function RoleManagementPage() {
                           <button
                             type="button"
                             onClick={() => handleRemoveRole(role)}
-                            disabled={activeMeeting.finalized}
+                            disabled={activeMeeting.finalized || changingRoles || evaluatorManagedWithSpeaker(role.id, activeMeeting.roles)}
+                            title={evaluatorManagedWithSpeaker(role.id, activeMeeting.roles) ? 'Remove the speaker to remove this pair' : undefined}
                             aria-label={`Remove ${role.name}`}
                             className="text-ink/30 transition hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-40"
                           >
@@ -566,23 +553,19 @@ export default function RoleManagementPage() {
                 })}
               </div>
 
-              {/* Add a role — any roleCatalog id not already on this
-                  meeting (e.g. a 4th+ speaker/evaluator pair for a
-                  speech-marathon meeting), or "Other…" for a one-off role
-                  the catalog doesn't cover at all (a game/photo booth/
-                  whatever) — the typed text becomes the role itself, no
-                  catalog entry needed. Per-meeting only; every other
-                  meeting is unaffected. */}
+              <p className="mt-4 text-xs text-ink/60">Add a speaker to open the next numbered speaker and evaluator together. Remove the speaker to remove its evaluator.</p>
               <div className="mt-4 flex flex-wrap items-center gap-2">
                 <select
+                  aria-label="Add a meeting role"
                   value={roleToAdd}
                   onChange={(e) => setRoleToAdd(e.target.value)}
-                  disabled={activeMeeting.finalized}
+                  disabled={activeMeeting.finalized || changingRoles}
                   className="rounded-lg border border-accent/40 bg-cream px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <option value="">Add a role…</option>
+                  <option value={ADD_SPEAKER_VALUE}>Add a speaker</option>
                   {roleCatalog
-                    .filter((role) => !(role.id in activeMeeting.roles))
+                    .filter((role) => !numberedRole(role.id) && !(role.id in activeMeeting.roles))
                     .map((role) => (
                       <option key={role.id} value={role.id}>
                         {role.name}
@@ -597,7 +580,7 @@ export default function RoleManagementPage() {
                     value={customRoleName}
                     onChange={(e) => setCustomRoleName(e.target.value)}
                     placeholder="Role name"
-                    disabled={activeMeeting.finalized}
+                    disabled={activeMeeting.finalized || changingRoles}
                     className="rounded-lg border border-accent/40 bg-cream px-3 py-2 text-sm text-ink placeholder:text-ink/40 focus:border-primary focus:outline-none disabled:cursor-not-allowed disabled:opacity-40"
                   />
                 )}
@@ -606,12 +589,12 @@ export default function RoleManagementPage() {
                   onClick={handleAddRole}
                   disabled={
                     (roleToAdd === OTHER_ROLE_VALUE ? !customRoleName.trim() : !roleToAdd) ||
-                    activeMeeting.finalized
+                    activeMeeting.finalized || changingRoles
                   }
                   className="flex items-center gap-1.5 rounded-lg border border-dashed border-accent/50 px-3 py-2 text-sm font-semibold text-ink/60 transition enabled:hover:border-primary enabled:hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <Plus size={14} />
-                  Add
+                  {changingRoles ? 'Updating…' : 'Add'}
                 </button>
               </div>
             </div>

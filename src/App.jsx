@@ -1,4 +1,4 @@
-import { Routes, Route } from 'react-router-dom'
+import { Routes, Route, useLocation } from 'react-router-dom'
 import LandingPage from './pages/LandingPage.jsx'
 import ClubHomePage from './pages/ClubHomePage.jsx'
 import SignUpPage from './pages/SignUpPage.jsx'
@@ -22,6 +22,7 @@ import FeedbackInboxPage from './pages/FeedbackInboxPage.jsx'
 import ExComDashboard from './pages/ExComDashboard.jsx'
 import RoleManagementPage from './pages/RoleManagementPage.jsx'
 import AgendaEditorPage from './pages/AgendaEditorPage.jsx'
+import ClubConfigurationsPage from './pages/ClubConfigurationsPage.jsx'
 import PollEditorPage from './pages/PollEditorPage.jsx'
 import NewMemberApprovalsPage from './pages/NewMemberApprovalsPage.jsx'
 import RenewalManagementPage from './pages/RenewalManagementPage.jsx'
@@ -39,9 +40,13 @@ import ComingSoon from './pages/ComingSoon.jsx'
 import ExcomDeductionsPage from './pages/ExcomDeductionsPage.jsx'
 import PublicPollPage from './pages/PublicPollPage.jsx'
 import PathwaysPage from './pages/PathwaysPage.jsx'
+import PageBackNavigation from './components/PageBackNavigation.jsx'
 
 function App() {
+  const { pathname } = useLocation()
   return (
+    <div style={{ '--back-navigation-height': pathname === '/' ? '0px' : '61px' }}>
+    <PageBackNavigation />
     <Routes>
       <Route path="/pathways" element={<RequireApprovedAccount><PathwaysPage /></RequireApprovedAccount>} />
       <Route path="/manage-pathways" element={<RequireExcomRole role="VPE"><PathwaysPage manage /></RequireExcomRole>} />
@@ -196,6 +201,9 @@ function App() {
           </RequireExcomRole>
         }
       />
+      <Route path="/club-configurations" element={
+        <RequireExcomRole role="VPE"><ClubConfigurationsPage /></RequireExcomRole>
+      } />
       <Route
         path="/assign-mentors"
         element={
@@ -246,6 +254,7 @@ function App() {
       />
       <Route path="*" element={<ComingSoon label="Page" />} />
     </Routes>
+    </div>
   )
 }
 

@@ -24,10 +24,14 @@ import { supabase } from './supabaseClient.js'
 import { getMeeting } from './mockRolesStore.js'
 import { pushNotification } from './mockNotificationsStore.js'
 import { getAccount, hasExcomRole } from './mockAuth.js'
+import { hasMeetingLink, isMeetingLink } from './agendaDetails.js'
+import { getClubConfigurations } from './clubConfigurations.js'
+import { agendaStartMinutes } from './clubSchedule.js'
 import { syncAgendaRoleItems } from './agendaRoleSync.js'
 
 const LOG_KEY = 'toasty_agenda_history'
 const MAX_LOG_ENTRIES = 25
+const agendaWrites = new Map()
 
 // Agenda names are always shown as first name + last initial (privacy/
 // brevity, matching the club's real printed agendas) — a real account's
@@ -122,6 +126,7 @@ export function rescheduleAgendaTimes(agenda, newStartTime) {
 
 // snake_case DB row -> camelCase object the pages work with.
 function fromRow(row) {
+  if (Array.isArray(row)) row = row[0]
   if (!row) return null
   return {
     meetingId: row.meeting_id,
@@ -129,8 +134,13 @@ function fromRow(row) {
     theme: row.theme ?? '',
     wordOfDay: row.word_of_day ?? '',
     meaning: row.meaning ?? '',
-    originalHeaders: { theme: row.theme ?? '', wordOfDay: row.word_of_day ?? '', meaning: row.meaning ?? '' },
     venue: row.venue ?? '',
+    meetingMode: row.meeting_mode ?? 'Offline',
+    meetingLink: row.meeting_link ?? '',
+    _original: {
+      theme: row.theme ?? '', wordOfDay: row.word_of_day ?? '', meaning: row.meaning ?? '',
+      venue: row.venue ?? '', meetingMode: row.meeting_mode ?? 'Offline', meetingLink: row.meeting_link ?? '',
+    },
     others: row.others ?? '',
     overallStartTime: row.overall_start_time ?? '',
     overallEndTime: row.overall_end_time ?? '',
@@ -150,6 +160,8 @@ function toRow(meetingId, agenda) {
     word_of_day: agenda.wordOfDay,
     meaning: agenda.meaning,
     venue: agenda.venue,
+    meeting_mode: agenda.meetingMode ?? 'Offline',
+    meeting_link: agenda.meetingLink ?? '',
     others: agenda.others,
     overall_start_time: agenda.overallStartTime,
     overall_end_time: agenda.overallEndTime,
@@ -167,20 +179,46 @@ export async function getAgenda(meetingId) {
     .select('*')
     .eq('meeting_id', meetingId)
     .maybeSingle()
-  if (error) console.error('[mockAgendaStore] getAgenda failed:', error)
+  if (error) throw error
   return fromRow(data)
 }
 
 // Silent full-record upsert — no log entry. Used by the debounced
 // autosave while the VPE is typing, and internally by the discrete
 // actions below (which log separately).
-export async function persistAgenda(meetingId, agenda) {
-  const { error } = await supabase.rpc('save_agenda_draft', {
-    p_row: toRow(meetingId, agenda), p_original: agenda.originalHeaders ?? null,
+export function persistAgenda(meetingId, agenda) {
+  if (hasMeetingLink(agenda.meetingMode) && agenda.meetingLink && !isMeetingLink(agenda.meetingLink)) {
+    return Promise.reject(new Error('Enter a valid meeting link starting with https:// or http://.'))
+  }
+  const pending = (agendaWrites.get(meetingId) ?? Promise.resolve()).catch(() => {}).then(async () => {
+    const { data, error } = await supabase.rpc('save_agenda_draft', {
+      p_row: toRow(meetingId, agenda),
+      p_original: agenda._original ?? null,
+    })
+    if (error) throw error
+    const saved = fromRow(data)
+    if (!saved?.meetingId) throw new Error('The agenda was not returned after saving. Please reload to verify it.')
+    return saved
   })
+  agendaWrites.set(meetingId, pending)
+  const cleanUp = () => { if (agendaWrites.get(meetingId) === pending) agendaWrites.delete(meetingId) }
+  pending.then(cleanUp, cleanUp)
+  return pending
+}
+
+export async function saveRoleAgendaDetails(meetingId, roleId, draft) {
+  const request = roleId === 'saa'
+    ? supabase.rpc('save_saa_agenda_details', {
+      p_meeting_id: meetingId, p_mode: draft.meetingMode,
+      p_link: (draft.meetingLink || '').trim(), p_venue: (draft.venue || '').trim(),
+    })
+    : supabase.rpc('save_role_agenda_details', {
+      p_meeting_id: meetingId, p_role: roleId,
+      p_value: roleId === 'tmod' ? draft.theme : draft.wordOfDay,
+      p_meaning: draft.meaning || '',
+    })
+  const { error } = await request
   if (error) throw error
-  agenda.originalHeaders = { theme: agenda.theme, wordOfDay: agenda.wordOfDay, meaning: agenda.meaning }
-  return agenda
 }
 
 const TAGL_LABELS = {
@@ -214,6 +252,7 @@ const TAGL_SEGMENT_SUBLABELS = {
 // venue) already set by the VPE.
 export async function generateAgenda(meetingId, existingAgenda) {
   const meeting = await getMeeting(meetingId)
+  const configurations = await getClubConfigurations()
   const has = (roleId) => roleId in meeting.roles
   const named = (roleId) => {
     const takenBy = meeting.roles[roleId]?.takenBy
@@ -222,7 +261,10 @@ export async function generateAgenda(meetingId, existingAgenda) {
   const tmod = has('tmod') ? named('tmod') : ''
 
   const items = []
-  let cursor = timeToMinutes('05:00 PM')
+  const initialStart = existingAgenda?.overallStartTime
+    ? timeToMinutes(existingAgenda.overallStartTime)
+    : agendaStartMinutes(configurations.regularMeetingTime)
+  let cursor = initialStart
   function addRow(segment, rolePlayer, name, durationMin, roleIds = []) {
     const startTime = minutesToTime(cursor)
     cursor += durationMin
@@ -293,7 +335,7 @@ export async function generateAgenda(meetingId, existingAgenda) {
   if (has('ge')) addRow('General Evaluation Session', 'GE', named('ge'), 28, ['ge'])
   if (has('tmod')) addRow('Toastmaster of the Day', 'TMOD', tmod, 5, ['tmod'])
   if (has('po')) addRow('Presiding Officer Address + Poll Session', 'PO', named('po'), 10, ['po'])
-  const overallStartTime = minutesToTime(timeToMinutes('05:00 PM'))
+  const overallStartTime = minutesToTime(initialStart)
   addRow('Networking', 'All', 'All', 10)
   const overallEndTime = minutesToTime(cursor)
 
@@ -301,10 +343,12 @@ export async function generateAgenda(meetingId, existingAgenda) {
     meetingId,
     dateLabel: meeting.dateLabel,
     theme: existingAgenda?.theme ?? meeting.theme ?? '',
-    originalHeaders: existingAgenda?.originalHeaders,
     wordOfDay: existingAgenda?.wordOfDay ?? '',
     meaning: existingAgenda?.meaning ?? '',
-    venue: existingAgenda?.venue ?? 'AB1 103',
+    venue: existingAgenda?.venue ?? configurations.venue ?? '',
+    meetingMode: existingAgenda?.meetingMode ?? 'Offline',
+    meetingLink: existingAgenda?.meetingLink ?? '',
+    _original: existingAgenda?._original,
     others: existingAgenda?.others ?? '',
     overallStartTime,
     overallEndTime,
@@ -313,9 +357,9 @@ export async function generateAgenda(meetingId, existingAgenda) {
     sentAt: null,
     sentSnapshot: null,
   }
-  await persistAgenda(meetingId, agenda)
+  const saved = await persistAgenda(meetingId, agenda)
   logAction(`Agenda auto-generated from confirmed roles for ${meeting.dateLabel}`)
-  return agenda
+  return saved
 }
 
 // "+ Add Row" — appends exactly one blank, fully manual row (no
@@ -332,9 +376,9 @@ export async function addAgendaRow(meetingId, agenda) {
     roleIds: [],
   }
   const next = { ...agenda, items: [...agenda.items, newRow], updatedAt: new Date().toISOString() }
-  await persistAgenda(meetingId, next)
+  const saved = await persistAgenda(meetingId, next)
   logAction(`VPE added a row to the agenda for ${agenda.dateLabel}`)
-  return next
+  return saved
 }
 
 // Keeps role-mapped rows (TMOD/GE/TAGL/TTM/Speaker/Evaluator — anything
@@ -357,8 +401,8 @@ export async function syncAgendaWithRoleBoard(meetingId, agenda) {
   const changed = items.some((item, index) => item !== agenda.items[index])
   if (!changed) return agenda
   const next = { ...agenda, items, updatedAt: new Date().toISOString() }
-  if (hasExcomRole('VPE')) await persistAgenda(meetingId, next)
-  return next
+  // Members can render fresh role names without needing officer write access.
+  return hasExcomRole('VPE') ? persistAgenda(meetingId, next) : next
 }
 
 export async function removeAgendaRow(meetingId, agenda, itemId) {
@@ -368,21 +412,21 @@ export async function removeAgendaRow(meetingId, agenda, itemId) {
     items: agenda.items.filter((i) => i.id !== itemId),
     updatedAt: new Date().toISOString(),
   }
-  await persistAgenda(meetingId, next)
+  const saved = await persistAgenda(meetingId, next)
   if (removed) logAction(`VPE removed "${removed.segment}" from the agenda for ${agenda.dateLabel}`)
-  return next
+  return saved
 }
 
 export async function sendAgendaToMembers(meetingId, agenda) {
   const next = { ...agenda, sentAt: new Date().toISOString(), sentSnapshot: agenda.items }
-  await persistAgenda(meetingId, next)
+  const saved = await persistAgenda(meetingId, next)
   logAction(`Agenda sent to members for ${agenda.dateLabel}`)
   pushNotification({
     type: 'agenda_updated',
     message: `The agenda for ${agenda.dateLabel} was sent to members.`,
     link: '/agenda',
   })
-  return next
+  return saved
 }
 
 // Describes what changed since the agenda was last sent, so both the editor

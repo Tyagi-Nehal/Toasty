@@ -22,7 +22,7 @@ import {
   getExcomPointsLedger,
 } from '../lib/mockPointsStore.js'
 import PointsHistory from '../components/PointsHistory.jsx'
-import { roleCatalog } from '../data/roleCatalog.js'
+import { getRoleDefinition } from '../data/roleCatalog.js'
 
 // Real member_points categories only. Phase 1: role_decline penalty,
 // referral bonuses. Phase 2 added the three routine categories below —
@@ -100,7 +100,7 @@ function formatMeetingDate(dateStr) {
 }
 
 function roleDisplayName(roleId) {
-  return roleCatalog.find((r) => r.id === roleId)?.name ?? roleId
+  return getRoleDefinition(roleId)?.name ?? roleId
 }
 
 export default function MemberProfilePage() {

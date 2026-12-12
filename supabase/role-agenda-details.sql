@@ -1,3 +1,5 @@
+-- Historical base change: apply before migrations/20261211154305_agenda_meeting_mode.sql.
+-- The later migration extends save_agenda_draft for SAA logistics; do not replay this file over it.
 begin;
 
 -- Members can change only the details belonging to their current assignment.

@@ -11,6 +11,7 @@
 
 import { supabase } from './supabaseClient.js'
 import { sendClubApprovalEmail } from './mockEmailLog.js'
+import { isTimeZone } from './clubSchedule.js'
 
 function slugify(str) {
   return str
@@ -39,6 +40,7 @@ function toClub(row) {
     meetingDay: row.meeting_day,
     meetingTime: row.meeting_time,
     meetingLocation: row.meeting_location,
+    timezone: row.timezone,
     status: row.status,
     submittedAt: row.submitted_at,
   }
@@ -96,9 +98,11 @@ export async function submitClubRegistration(form) {
     meetingDay,
     meetingTime,
     meetingLocation,
+    timezone,
   } = form
 
   const normalizedEmail = (presidentEmail ?? '').trim().toLowerCase()
+  if (!isTimeZone(timezone)) return { error: 'Choose a valid club timezone.' }
   const id = slugify(clubName)
 
   // Deliberately not chaining .select() here — the newly inserted row is
@@ -121,6 +125,7 @@ export async function submitClubRegistration(form) {
     meeting_day: meetingDay,
     meeting_time: meetingTime,
     meeting_location: meetingLocation,
+    timezone,
   })
 
   if (error) return { error: error.message ?? 'Something went wrong. Please try again.' }
@@ -141,6 +146,7 @@ export async function submitClubRegistration(form) {
     meetingDay,
     meetingTime,
     meetingLocation,
+    timezone,
     status: 'pending',
     submittedAt: new Date().toISOString(),
   }

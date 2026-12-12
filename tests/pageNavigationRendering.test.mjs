@@ -1,0 +1,78 @@
+import test, { after } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { MemoryRouter } from 'react-router-dom'
+import { createServer } from 'vite'
+
+// Render every real route for every role without running effects, signing in,
+// sending Supabase requests, or changing any live account or club records.
+const originalStorage = globalThis.localStorage
+const memory = new Map()
+globalThis.localStorage = {
+  getItem: (key) => memory.get(key) ?? null,
+  setItem: (key, value) => memory.set(key, value),
+  removeItem: (key) => memory.delete(key),
+}
+const fixtures = {
+  'AuthContext.jsx': `export function useAuth(){return {account:globalThis.__navigationAccount,loading:!!globalThis.__navigationLoading}}`,
+  'supabaseClient.js': `export const supabase = new Proxy({}, {get(){throw new Error('Navigation rendering must not call Supabase')}})`,
+  'mockFounderAuth.js': `export function isFounderEmail(){return globalThis.__navigationRole==='Founder'}`,
+}
+const server = await createServer({
+  configFile: false, cacheDir: 'node_modules/.cache/navigation-tests',
+  server: { middlewareMode: true, hmr: false, ws: false },
+  plugins: [{
+    name: 'offline-navigation-fixtures', enforce: 'pre',
+    resolveId(source) {
+      const name = source.split('/').at(-1)
+      if (fixtures[name]) return `\0navigation:${name}`
+    },
+    load(id) { if (id.startsWith('\0navigation:')) return fixtures[id.slice('\0navigation:'.length)] },
+  }],
+})
+after(async () => {
+  await server.close()
+  if (originalStorage === undefined) delete globalThis.localStorage
+  else globalThis.localStorage = originalStorage
+  delete globalThis.__navigationAccount
+  delete globalThis.__navigationRole
+  delete globalThis.__navigationLoading
+})
+const { default: App } = await server.ssrLoadModule('/src/App.jsx')
+const source = await readFile(new URL('../src/App.jsx', import.meta.url), 'utf8')
+const paths = [...source.matchAll(/<Route\s+path="([^"]+)"/g)].map((match) => match[1]
+  .replace(':clubId', 'test-club').replace(':token', '00000000-0000-4000-8000-000000000001').replace('*', '/unknown-page'))
+const roles = ['Visitor','Pending member','Member','President','VPE','Ass. VPE','VPM','Ass. VPM',
+  'VPPR','Ass. VPPR','Secretary','Ass. Secretary','Treasurer','Ass. Treasurer','SAA','TMOD','Grammarian','Founder','Admin']
+
+for (const role of roles) {
+  test(`Every page has an escape route for ${role}`, () => {
+    globalThis.__navigationRole = role
+    const account = role === 'Visitor' ? null : {
+      name: 'Navigation Test', email: 'navigation@example.test', clubId: 'test-club',
+      status: role === 'Pending member' ? 'pending' : 'approved',
+      isClubAdmin: role === 'Admin',
+      excomRoles: ['Member','Pending member','TMOD','Grammarian','Founder','Admin'].includes(role) ? [] : [role],
+    }
+    globalThis.__navigationAccount = account
+    if (account) memory.set('toasty_mock_account', JSON.stringify(account))
+    else memory.delete('toasty_mock_account')
+    assert.ok(paths.length >= 35, 'Audit must include the complete route inventory')
+    for (const path of paths) {
+      const html = renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: [path] }, createElement(App)))
+      if (path === '/') continue
+      assert.match(html, /aria-label="Back navigation"/, `${role}: ${path}`)
+      assert.match(html, /Back to (home|dashboard|club home|club registration|ExCom dashboard)/, `${role}: ${path}`)
+    }
+  })
+}
+
+test('Back navigation remains available while account and protected pages are loading', () => {
+  globalThis.__navigationLoading = true
+  const html = renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: ['/register-excom'] }, createElement(App)))
+  assert.match(html, /aria-label="Back navigation"/)
+  assert.match(html, /Loading/)
+  globalThis.__navigationLoading = false
+})
