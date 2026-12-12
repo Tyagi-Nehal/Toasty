@@ -89,6 +89,7 @@ function AgendaNameCell({ value, roster, disabled, onChange }) {
   const [rows, setRows] = useState(() => {
     const lines = value ? value.split('\n') : ['']
     return lines.map((line) => {
+      if(line==='TBD')return {title:'TM',selected:'__tbd__',other:''}
       const { title, rest } = parseLine(line)
       const member = roster.find((m) => (m.isGuest ? m.name : shortenName(m.name)) === rest)
       if (member) return { title, selected: member.email, other: '' }
@@ -97,6 +98,7 @@ function AgendaNameCell({ value, roster, disabled, onChange }) {
   })
 
   function composeLine(row) {
+    if(row.selected==='__tbd__')return 'TBD'
     if (row.selected === OTHER_VALUE) {
       return row.other.trim() ? `${row.title} ${row.other.trim()}` : ''
     }
@@ -131,7 +133,7 @@ function AgendaNameCell({ value, roster, disabled, onChange }) {
         <div key={i} className="space-y-1">
           <div className="flex items-center gap-1">
             <select
-              disabled={disabled}
+              disabled={disabled || row.selected==='__tbd__'}
               value={row.title}
               onChange={(e) => updateRow(i, { title: e.target.value })}
               className="w-16 shrink-0 rounded-lg border border-accent/30 bg-cream px-1.5 py-1.5 text-sm text-ink focus:border-primary focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
@@ -149,6 +151,7 @@ function AgendaNameCell({ value, roster, disabled, onChange }) {
               className={`${inputClass} min-w-[7rem] flex-1`}
             >
               <option value="">Unassigned</option>
+              <option value="__tbd__">TBD (to be decided)</option>
               {roster.map((m) => (
                 <option key={m.email} value={m.email}>
                   {m.isGuest ? `${m.designation} ${m.name} · Guest` : m.name}

@@ -3,8 +3,9 @@ import { UserCog, X } from 'lucide-react'
 
 export default function RoleOverrideModal({ roleName, currentAssignee, currentAssigneeEmail, roster, onClose, onConfirm }) {
   const currentMember = roster?.find((m) => currentAssigneeEmail ? m.email.toLowerCase() === currentAssigneeEmail.toLowerCase() : m.name === currentAssignee)
-  const [selected, setSelected] = useState(currentMember?.email ?? (currentAssignee ? '__current__' : ''))
+  const [selected, setSelected] = useState(currentAssignee==='TBD' && !currentAssigneeEmail ? '__tbd__' : currentMember?.email ?? (currentAssignee ? '__current__' : ''))
   function handleConfirm() {
+    if(selected==='__tbd__'){onConfirm({takenBy:'TBD',takenByEmail:null});return}
     const member = roster?.find((m) => m.email === selected)
     onConfirm({ takenBy: member?.name ?? null, takenByEmail: member?.email ?? null })
   }
@@ -43,8 +44,9 @@ export default function RoleOverrideModal({ roleName, currentAssignee, currentAs
           onChange={(e) => setSelected(e.target.value)}
           className="mt-1.5 w-full rounded-xl border border-accent/40 bg-cream px-4 py-2.5 text-sm text-ink focus:border-primary focus:outline-none"
         >
-          {currentAssignee && !currentMember && <option value="__current__" disabled>Current assignee: {currentAssignee} — add to the guest list to reselect</option>}
+          {currentAssignee && currentAssignee!=='TBD' && !currentMember && <option value="__current__" disabled>Current assignee: {currentAssignee} — add to the guest list to reselect</option>}
           <option value="">Leave blank to reopen this role</option>
+          <option value="__tbd__">TBD (to be decided)</option>
           {roster?.map((member) => (
             <option key={member.email} value={member.email}>
               {member.isGuest ? `${member.designation} ${member.name} · Guest` : member.name}

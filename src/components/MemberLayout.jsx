@@ -134,7 +134,7 @@ export default function MemberLayout({ children, guestMeeting = null }) {
   // still loading or for an account with no club on file yet.
   const clubHomeLink = guestMeeting ? '/invitations' : account?.clubId ? `/club/${account.clubId}` : '/'
   const isExcomMember = (account?.excomRoles?.length ?? 0) > 0
-  const navLinks = invitation ? baseNavLinks.map((link)=>({...link,to:invitation.path(invitation.meetingId,link.to === '/attendance-log' ? 'attendance' : link.to === '/dashboard' ? 'dashboard' : link.to.slice(1))})) : guestMeeting ? [{ to:'/invitations',label:'Invitations',icon:CalendarDays },{to:`/invited-meetings/${guestMeeting}/roles`,label:'Roles',icon:ClipboardList}] : [
+  const navLinks = invitation ? baseNavLinks.map((link)=>({...link,to:invitation.path(invitation.meetingId,link.to === '/attendance-log' ? 'attendance' : link.to === '/dashboard' ? 'dashboard' : link.to.slice(1))})) : guestMeeting ? [{ to:'/invitations',label:'Invitations',icon:CalendarDays },...(guestMeeting === 'profile' ? [] : [{to:`/invited-meetings/${guestMeeting}/roles`,label:'Roles',icon:ClipboardList}])] : [
     ...baseNavLinks,
     ...(isExcomMember
       ? [{ to: '/excom-dashboard', label: 'ExCom', icon: LayoutGrid }]
@@ -276,20 +276,20 @@ export default function MemberLayout({ children, guestMeeting = null }) {
                   />
                   <div className="absolute right-0 z-20 mt-2 w-48 rounded-xl border border-accent/30 bg-white p-1.5 shadow-lg">
                     <Link to="/invitations" onClick={()=>setMenuOpen(false)} className="block rounded-lg px-3 py-2 text-sm text-ink hover:bg-cream">My invitations</Link>
-                    {!guestMeeting && <><Link
+                    <Link
                       to="/profile"
                       onClick={() => setMenuOpen(false)}
                       className="block rounded-lg px-3 py-2 text-sm text-ink hover:bg-cream"
                     >
                       My Profile
                     </Link>
-                    <Link
+                    {!guestMeeting && <Link
                       to="/feedback"
                       onClick={() => setMenuOpen(false)}
                       className="block rounded-lg px-3 py-2 text-sm text-ink hover:bg-cream"
                     >
                       Feedback
-                    </Link></>}
+                    </Link>}
                     <button
                       type="button"
                       onClick={handleLogout}

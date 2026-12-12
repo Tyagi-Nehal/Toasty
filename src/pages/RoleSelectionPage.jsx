@@ -1,3 +1,5 @@
+import MeetingRoleBriefing from '../components/MeetingRoleBriefing.jsx'
+import SpeechTitleForm from '../components/SpeechTitleForm.jsx'
 import { useInvitation } from '../lib/InvitationContext.jsx'
 import InvitedMeetingAgenda from '../components/InvitedMeetingAgenda.jsx'
 import MeetingSpeechDetails from '../components/MeetingSpeechDetails.jsx'
@@ -247,6 +249,7 @@ export default function RoleSelectionPage({ invitedMeetingId = null }) {
                   </button>
                 )}
               </div>
+              {role.id.startsWith('speaker-') && <SpeechTitleForm meeting={activeMeeting} roleId={role.id} />}
               <MeetingSpeechDetails key={`${activeMeeting.id}-${role.id}-speech`} meeting={activeMeeting} roleId={role.id} invitedView={invitedView} />
               <RoleAgendaDetails key={`${activeMeeting.id}-${role.id}`} meeting={activeMeeting} roleId={role.id} />
             </div>
@@ -265,6 +268,8 @@ export default function RoleSelectionPage({ invitedMeetingId = null }) {
             ))}
           </section>
         )}
+
+        <MeetingRoleBriefing key={`briefing-${activeMeeting.id}`} meeting={activeMeeting} />
 
         {/* Role list — only roles actually on this meeting (Role
             Management can add/remove per meeting, e.g. no Table Topics

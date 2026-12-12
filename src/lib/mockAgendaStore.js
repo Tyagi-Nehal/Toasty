@@ -260,6 +260,7 @@ export async function generateAgenda(meetingId, existingAgenda) {
   const has = (roleId) => roleId in meeting.roles
   const named = (roleId) => {
     const takenBy = meeting.roles[roleId]?.takenBy
+    if(takenBy==='TBD' && !meeting.roles[roleId]?.takenByEmail)return 'TBD'
     return takenBy ? guestNames.get(roleId) ?? `TM ${shortenName(takenBy)}` : ''
   }
   const tmod = has('tmod') ? named('tmod') : ''
@@ -400,6 +401,7 @@ export async function syncAgendaWithRoleBoard(meetingId, agenda, { meeting: supp
   const guestNames = new Map((await getMeetingGuestRoleNames(meetingId)).map((guest)=>[guest.role_id, `${guest.designation} ${guest.name}`]))
   const named = (roleId) => {
     const takenBy = meeting.roles[roleId]?.takenBy
+    if(takenBy==='TBD' && !meeting.roles[roleId]?.takenByEmail)return 'TBD'
     return takenBy ? guestNames.get(roleId) ?? `TM ${shortenName(takenBy)}` : ''
   }
   const items = syncAgendaRoleItems(agenda.items, named)
@@ -423,7 +425,8 @@ export async function removeAgendaRow(meetingId, agenda, itemId) {
 }
 
 export async function sendAgendaToMembers(meetingId, agenda) {
-  const next = { ...agenda, sentAt: new Date().toISOString(), sentSnapshot: agenda.items }
+  const synced = await syncAgendaWithRoleBoard(meetingId, agenda)
+  const next = { ...synced, sentAt: new Date().toISOString(), sentSnapshot: synced.items }
   const saved = await persistAgenda(meetingId, next)
   logAction(`Agenda sent to members for ${agenda.dateLabel}`)
   pushNotification({

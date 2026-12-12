@@ -301,6 +301,25 @@ for active assigned guests, preserving Guest/DTM designations and full guest
 names. Existing automatic rows are corrected on refresh; deliberate VPE name
 overrides remain intact. The reported evaluator now displays “Guest Faizaan Temporary”.
 
+Members and invited guests can save a reusable introduction in **My Profile**.
+A dismissible profile-completion prompt links to `/profile#introduction` when
+no introduction has been added. Dismissal lasts for the signed-in browser session;
+signing out resets it. Relevant hosts see an explicit missing-introduction message.
+The Roles page uses a server-filtered briefing: SAA → PO; PO → TMOD; TMOD → GE,
+evaluators, speakers and TTM; GE → Timer, Ah-Counter, Grammarian and Listener.
+A speaker saves their meeting speech title independently of pathway enrollment.
+Their paired evaluator sees title, pathway, level and project; TMOD receives
+speaker titles without the private project details. Saved titles are tied to the
+current assignment email, so reassignment and invitation revocation hide stale
+information. Profile introductions and title stores have RLS and no direct
+client table grants; the guarded RPCs expose only the allowed self/role data.
+`supabase/tests/meeting-introductions.sql` passed live with rolled-back fixtures.
+Security Advisor reported 0 errors and 31 warnings after this migration, including
+four new authenticated-only, explicitly guarded RPC advisories.
+VPE override selectors and agenda name selectors offer **TBD (to be decided)**.
+A TBD assignment has no recipient email and renders as plain `TBD` in generated,
+synchronized and sent agendas; it never receives a TM/Guest/DTM prefix.
+
 ## Development commands
 
 ```bash

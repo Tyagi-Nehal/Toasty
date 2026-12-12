@@ -1,3 +1,4 @@
+import CompleteProfilePrompt from './components/CompleteProfilePrompt.jsx'
 import InvitationsPage from './pages/InvitationsPage.jsx'
 import InvitedMeetingPage from './pages/InvitedMeetingPage.jsx'
 import PathwayProgressPage from './pages/PathwayProgressPage.jsx'
@@ -18,7 +19,7 @@ import PhotoMemoriesPage from './pages/PhotoMemoriesPage.jsx'
 import PastExcomPage from './pages/PastExcomPage.jsx'
 import ExcomPage from './pages/ExcomPage.jsx'
 import MentorPage from './pages/MentorPage.jsx'
-import MemberProfilePage from './pages/MemberProfilePage.jsx'
+import ProfilePage from './pages/ProfilePage.jsx'
 import AchievementsPage from './pages/AchievementsPage.jsx'
 import FeedbackPage from './pages/FeedbackPage.jsx'
 import FeedbackInboxPage from './pages/FeedbackInboxPage.jsx'
@@ -51,6 +52,7 @@ function App() {
   return (
     <div style={{ '--back-navigation-height': pathname === '/' ? '0px' : '61px' }}>
     <PageBackNavigation />
+    <CompleteProfilePrompt />
     <Routes>
       <Route path="/invitations" element={<InvitationsPage />} />
       <Route path="/invited-meetings/:meetingId/:view" element={<InvitedMeetingPage />} />
@@ -163,9 +165,7 @@ function App() {
       <Route
         path="/profile"
         element={
-          <RequireApprovedAccount>
-            <MemberProfilePage />
-          </RequireApprovedAccount>
+          <ProfilePage />
         }
       />
       <Route

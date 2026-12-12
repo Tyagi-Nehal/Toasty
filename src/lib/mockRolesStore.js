@@ -525,7 +525,7 @@ export async function overrideRole(meetingId, roleId, { takenBy, takenByEmail })
       ? `VPE manually assigned ${roleName(roleId)} to ${takenBy} for ${meeting.dateLabel}`
       : `VPE reopened ${roleName(roleId)} for ${meeting.dateLabel}`,
   )
-  if (takenBy) await scoreExternalBooking(takenBy, takenByEmail, meeting.clubId)
+  if (takenBy && takenBy!=='TBD') await scoreExternalBooking(takenBy, takenByEmail, meeting.clubId)
 }
 
 // Speaker changes use server-side numbering and a single transaction per pair.

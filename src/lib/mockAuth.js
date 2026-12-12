@@ -212,6 +212,8 @@ export function hasExcomRole(role) {
 }
 
 export function clearAccount() {
+  const email=getAccount()?.email
+  if(email)sessionStorage.removeItem(`toasty_intro_prompt_${email}`)
   localStorage.removeItem(STORAGE_KEY)
   clearActiveRoleOverride()
 }

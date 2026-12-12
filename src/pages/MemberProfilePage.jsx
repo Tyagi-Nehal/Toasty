@@ -1,3 +1,4 @@
+import ProfileIntroduction from '../components/ProfileIntroduction.jsx'
 import { useEffect, useState } from 'react'
 import {
   CalendarDays,
@@ -150,6 +151,8 @@ export default function MemberProfilePage() {
             </p>
           </div>
         </div>
+
+        <ProfileIntroduction />
 
         {/* ExCom points — a separate pool from member points below,
             earned only while actually holding an ExCom role. Shown as
