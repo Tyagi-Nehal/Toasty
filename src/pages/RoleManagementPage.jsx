@@ -1,3 +1,5 @@
+import MeetingGuestList from '../components/MeetingGuestList.jsx'
+import { getMeetingGuests, roleAssignees } from '../lib/meetingGuests.js'
 import { useEffect, useState } from 'react'
 import {
   AlertTriangle,
@@ -94,6 +96,9 @@ export default function RoleManagementPage() {
   const [activeMeetingId, setActiveMeetingId] = useState(null)
   const [notifications, setNotifications] = useState(() => getNotifications())
   const [roster, setRoster] = useState([])
+  const [guests, setGuests] = useState([])
+  const [guestError, setGuestError] = useState('')
+  const [guestVersion, setGuestVersion] = useState(0)
   const [overrideTarget, setOverrideTarget] = useState(null)
   const [showFinalizeConfirm, setShowFinalizeConfirm] = useState(false)
   const [showAllNotifications, setShowAllNotifications] = useState(false)
@@ -132,6 +137,14 @@ export default function RoleManagementPage() {
     refresh()
     getMembers(getAccount()?.clubId).then(setRoster)
   }, [])
+
+  function refreshGuests() { setGuestVersion((version)=>version+1) }
+  useEffect(() => {
+    let active=true
+    setGuests([])
+    if (activeMeetingId) getMeetingGuests(activeMeetingId).then((data)=>{if(active){setGuests(data);setGuestError('')}}).catch((err)=>{if(active)setGuestError(err.message)})
+    return ()=>{active=false}
+  }, [activeMeetingId, guestVersion])
 
   async function handleAutoAssign() {
     await autoAssignMeeting(activeMeetingId)
@@ -600,6 +613,8 @@ export default function RoleManagementPage() {
             </div>
           </div>
 
+          <MeetingGuestList key={activeMeetingId} meetingId={activeMeetingId} guests={guests} onChanged={refreshGuests} />
+          {guestError && <p role="alert" className="text-sm text-red-700">{guestError}</p>}
           {/* Notifications log — lightened/secondary now that the status
               card carries the primary information. Still global (the
               underlying log has no per-meeting id, only a message
@@ -643,7 +658,8 @@ export default function RoleManagementPage() {
         <RoleOverrideModal
           roleName={overrideTarget.name}
           currentAssignee={activeMeeting.roles[overrideTarget.id].takenBy}
-          roster={roster}
+          currentAssigneeEmail={activeMeeting.roles[overrideTarget.id].takenByEmail}
+          roster={roleAssignees(roster, guests)}
           onClose={() => setOverrideTarget(null)}
           onConfirm={handleOverrideConfirm}
         />

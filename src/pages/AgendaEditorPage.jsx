@@ -1,3 +1,4 @@
+import { getMeetingGuests, roleAssignees } from '../lib/meetingGuests.js'
 import { useEffect, useRef, useState } from 'react'
 import { Clock, History, Lock, Megaphone, Plus, Printer, RotateCcw, Send, Sparkles, Trash2, X } from 'lucide-react'
 import MemberLayout from '../components/MemberLayout.jsx'
@@ -74,7 +75,7 @@ function parseLine(line) {
 // A row's Name cell can hold several people (newline-separated, one per
 // Role Player line) — e.g. several Table Topics speakers stacked in one
 // row. Each line gets its own title (TM/DTM/Guest) + roster dropdown +
-// an explicit "Other (guest)" escape hatch instead of one free-text box,
+// the meeting guest list alongside the club roster instead of one free-text box,
 // so a typo or different spelling can't silently fail to match anyone
 // real. A roster member's name is always shortened (shortenName — first
 // name + last initial, matching the club's real printed agendas); a
@@ -89,7 +90,7 @@ function AgendaNameCell({ value, roster, disabled, onChange }) {
     const lines = value ? value.split('\n') : ['']
     return lines.map((line) => {
       const { title, rest } = parseLine(line)
-      const member = roster.find((m) => shortenName(m.name) === rest)
+      const member = roster.find((m) => (m.isGuest ? m.name : shortenName(m.name)) === rest)
       if (member) return { title, selected: member.email, other: '' }
       return { title, selected: rest ? OTHER_VALUE : '', other: rest }
     })
@@ -101,7 +102,7 @@ function AgendaNameCell({ value, roster, disabled, onChange }) {
     }
     if (row.selected) {
       const member = roster.find((m) => m.email === row.selected)
-      return member ? `${row.title} ${shortenName(member.name)}` : ''
+      return member ? `${row.title} ${member.isGuest ? member.name : shortenName(member.name)}` : ''
     }
     return ''
   }
@@ -144,16 +145,16 @@ function AgendaNameCell({ value, roster, disabled, onChange }) {
             <select
               disabled={disabled}
               value={row.selected}
-              onChange={(e) => updateRow(i, { selected: e.target.value })}
+              onChange={(e) => { const selected=roster.find((person)=>person.email===e.target.value); updateRow(i, { selected:e.target.value, ...(selected?.isGuest ? {title:selected.designation} : {}) }) }}
               className={`${inputClass} min-w-[7rem] flex-1`}
             >
               <option value="">Unassigned</option>
               {roster.map((m) => (
                 <option key={m.email} value={m.email}>
-                  {m.name}
+                  {m.isGuest ? `${m.designation} ${m.name} · Guest` : m.name}
                 </option>
               ))}
-              <option value={OTHER_VALUE}>Other (guest)…</option>
+              <option value={OTHER_VALUE} disabled hidden={row.selected !== OTHER_VALUE}>Saved name</option>
             </select>
             {rows.length > 1 && (
               <button
@@ -211,6 +212,7 @@ export default function AgendaEditorPage() {
   const [history, setHistory] = useState(() => getAgendaHistory())
   const [saving, setSaving] = useState(false)
   const [roster, setRoster] = useState([])
+  const [guests, setGuests] = useState([])
   const [labelDraft, setLabelDraft] = useState('')
   const [savingLabel, setSavingLabel] = useState(false)
   const [saveError, setSaveError] = useState('')
@@ -229,6 +231,13 @@ export default function AgendaEditorPage() {
     })
     getMembers(getAccount()?.clubId).then(setRoster)
   }, [])
+
+  useEffect(() => {
+    let active=true
+    setGuests([])
+    if (activeMeetingId) getMeetingGuests(activeMeetingId).then((data)=>{if(active)setGuests(data)}).catch(()=>{})
+    return ()=>{active=false}
+  }, [activeMeetingId])
 
   // Meeting numbers are VPE-editable (a skipped/rescheduled meeting can
   // throw off the auto-assigned sequence) — reuses the same renameMeeting
@@ -762,7 +771,7 @@ export default function AgendaEditorPage() {
                             <td className="w-64 px-3 py-2 align-top">
                               <AgendaNameCell
                                 value={item.name}
-                                roster={roster}
+                                roster={roleAssignees(roster, guests)}
                                 disabled={isPast}
                                 onChange={(value) => handleNameChange(item.id, value)}
                               />

@@ -1,3 +1,5 @@
+import MeetingDateSelect from '../components/MeetingDateSelect.jsx'
+import { defaultAgendaMeeting } from '../lib/agendaDetails.js'
 import { useEffect, useState } from 'react'
 import {
   ClipboardCheck,
@@ -33,7 +35,7 @@ export default function AttendancePage() {
     // Meeting 1, not just the most-recent few.
     getRecentMeetingsForAttendance(500).then((meetings) => {
       setRecentMeetings(meetings)
-      setActiveMeetingId((prev) => prev ?? meetings[0]?.id ?? null)
+      setActiveMeetingId((prev) => prev ?? defaultAgendaMeeting(meetings)?.id ?? null)
     })
     // Informational only — attendance still can't be taken for a meeting
     // that hasn't happened yet, this just shows what's coming up.
@@ -155,28 +157,7 @@ export default function AttendancePage() {
         )}
 
         {/* Meeting picker */}
-        <div className="mt-6 flex gap-2 overflow-x-auto">
-          {recentMeetings.map((m) => {
-            const active = m.id === activeMeetingId
-            return (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => setActiveMeetingId(m.id)}
-                className={`shrink-0 rounded-2xl border px-4 py-2.5 text-left transition ${
-                  active
-                    ? 'border-primary bg-primary text-cream'
-                    : 'border-accent/30 bg-white text-ink hover:border-primary/50'
-                }`}
-              >
-                <p className="text-sm font-semibold">{m.dateLabel}</p>
-                <p className={`text-xs ${active ? 'text-cream/80' : 'text-ink/50'}`}>
-                  {m.label}
-                </p>
-              </button>
-            )
-          })}
-        </div>
+        <MeetingDateSelect meetings={recentMeetings} value={activeMeetingId} onChange={setActiveMeetingId} disabled={submitting} />
 
         {loadError && <p role="alert" className="mt-6 text-sm text-red-700">{loadError}</p>}
         {!loading && !loadError && activeMeeting && (

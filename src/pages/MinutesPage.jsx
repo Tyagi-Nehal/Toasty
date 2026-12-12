@@ -1,3 +1,5 @@
+import MeetingDateSelect from '../components/MeetingDateSelect.jsx'
+import { defaultAgendaMeeting } from '../lib/agendaDetails.js'
 import { useEffect, useState } from 'react'
 import {
   FileText,
@@ -56,9 +58,9 @@ export default function MinutesPage() {
       const withMom = meetings
         .filter((m) => !m.cancelled && submittedByMeetingId[m.id])
         .map((m) => ({ meeting: m, mom: submittedByMeetingId[m.id] }))
-        .sort((a, b) => (a.meeting.dateLabel < b.meeting.dateLabel ? 1 : -1))
+        .sort((a, b) => (a.meeting.date || "").localeCompare(b.meeting.date || ""))
       setPublished(withMom)
-      setActiveMeetingId((prev) => prev ?? withMom[0]?.meeting.id ?? null)
+      setActiveMeetingId((prev) => prev ?? defaultAgendaMeeting(withMom.map(({ meeting }) => meeting))?.id ?? null)
       setLoading(false)
     })
   }, [])
@@ -121,27 +123,7 @@ export default function MinutesPage() {
           </p>
         )}
 
-        {published.length > 1 && (
-          <div className="mt-4 flex gap-2 overflow-x-auto">
-            {published.map(({ meeting: m }) => {
-              const isActive = m.id === activeMeetingId
-              return (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => setActiveMeetingId(m.id)}
-                  className={`shrink-0 rounded-2xl border px-4 py-2 text-left text-sm font-semibold transition ${
-                    isActive
-                      ? 'border-primary bg-primary text-cream'
-                      : 'border-accent/30 bg-white text-ink hover:border-primary/50'
-                  }`}
-                >
-                  {m.dateLabel}
-                </button>
-              )
-            })}
-          </div>
-        )}
+        <MeetingDateSelect meetings={published.map(({ meeting }) => meeting)} value={activeMeetingId} onChange={setActiveMeetingId} />
 
         <Section icon={MapPin} title="Meeting Details">
           <div className="grid gap-4 sm:grid-cols-2">

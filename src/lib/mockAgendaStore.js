@@ -26,6 +26,7 @@ import { pushNotification } from './mockNotificationsStore.js'
 import { getAccount, hasExcomRole } from './mockAuth.js'
 import { hasMeetingLink, isMeetingLink } from './agendaDetails.js'
 import { getClubConfigurations } from './clubConfigurations.js'
+import { agendaDurations } from './agendaDefaults.js'
 import { agendaStartMinutes } from './clubSchedule.js'
 import { syncAgendaRoleItems } from './agendaRoleSync.js'
 
@@ -253,6 +254,7 @@ const TAGL_SEGMENT_SUBLABELS = {
 export async function generateAgenda(meetingId, existingAgenda) {
   const meeting = await getMeeting(meetingId)
   const configurations = await getClubConfigurations()
+  const durations = agendaDurations(configurations.agendaDurations)
   const has = (roleId) => roleId in meeting.roles
   const named = (roleId) => {
     const takenBy = meeting.roles[roleId]?.takenBy
@@ -263,7 +265,7 @@ export async function generateAgenda(meetingId, existingAgenda) {
   const items = []
   const initialStart = existingAgenda?.overallStartTime
     ? timeToMinutes(existingAgenda.overallStartTime)
-    : agendaStartMinutes(configurations.regularMeetingTime)
+    : agendaStartMinutes(configurations.regularMeetingTime, durations.openingNetworking)
   let cursor = initialStart
   function addRow(segment, rolePlayer, name, durationMin, roleIds = []) {
     const startTime = minutesToTime(cursor)
@@ -280,26 +282,26 @@ export async function generateAgenda(meetingId, existingAgenda) {
   }
   function addSpeakerRows(n) {
     if (has('tmod')) {
-      addRow(`Toastmaster of the Day + Evaluator ${n} Introduction`, 'TMOD', tmod, 1, ['tmod'])
+      addRow(`Toastmaster of the Day + Evaluator ${n} Introduction`, 'TMOD', tmod, durations.evaluatorIntroduction, ['tmod'])
     }
     if (has(`evaluator-${n}`)) {
-      addRow('Speech Guidelines', 'Evaluator', named(`evaluator-${n}`), 1, [`evaluator-${n}`])
+      addRow('Speech Guidelines', 'Evaluator', named(`evaluator-${n}`), durations.speechGuidelines, [`evaluator-${n}`])
     }
     if (has('tmod')) {
-      addRow('Toastmaster of the Day + Speaker Introduction', 'TMOD', tmod, 1, ['tmod'])
+      addRow('Toastmaster of the Day + Speaker Introduction', 'TMOD', tmod, durations.speakerIntroduction, ['tmod'])
     }
-    addRow('Speech Delivery', 'Speaker', named(`speaker-${n}`), 8, [`speaker-${n}`])
+    addRow('Speech Delivery', 'Speaker', named(`speaker-${n}`), durations.speechDelivery, [`speaker-${n}`])
   }
 
-  addRow('Networking', 'All', 'All', 15)
-  if (has('saa')) addRow('Sergeant At Arms Address', 'SAA', named('saa'), 3, ['saa'])
-  if (has('po')) addRow('Presiding Officer Address', 'PO', named('po'), 4, ['po'])
+  addRow('Networking', 'All', 'All', durations.openingNetworking)
+  if (has('saa')) addRow('Sergeant At Arms Address', 'SAA', named('saa'), durations.saaAddress, ['saa'])
+  if (has('po')) addRow('Presiding Officer Address', 'PO', named('po'), durations.presidingAddress, ['po'])
   if (has('tmod')) {
     addRow(
       'Toastmaster of the Day Address + General Evaluator Introduction',
       'TMOD',
       tmod,
-      4,
+      durations.tmodOpening,
       ['tmod'],
     )
   }
@@ -314,7 +316,7 @@ export async function generateAgenda(meetingId, existingAgenda) {
       taglSegment,
       taglRoleIds.map((id) => TAGL_LABELS[id]).join('\n'),
       taglRoleIds.map(named).join('\n'),
-      5,
+      durations.taglIntroduction,
       taglRoleIds,
     )
   }
@@ -326,17 +328,17 @@ export async function generateAgenda(meetingId, existingAgenda) {
   for (const n of speakerNumbers) addSpeakerRows(n)
 
   if (has('ttm')) {
-    if (has('tmod')) addRow('Table Topic Master Introduction by TMOD', 'TMOD', tmod, 1, ['tmod'])
-    addRow('Table Topics Session', 'TTM', named('ttm'), 30, ['ttm'])
+    if (has('tmod')) addRow('Table Topic Master Introduction by TMOD', 'TMOD', tmod, durations.tableTopicsIntroduction, ['tmod'])
+    addRow('Table Topics Session', 'TTM', named('ttm'), durations.tableTopics, ['ttm'])
   }
   if (has('tmod') && has('ge')) {
-    addRow('Toastmaster Of The Day + GE Introduction', 'TMOD', tmod, 6, ['tmod'])
+    addRow('Toastmaster Of The Day + GE Introduction', 'TMOD', tmod, durations.geIntroduction, ['tmod'])
   }
-  if (has('ge')) addRow('General Evaluation Session', 'GE', named('ge'), 28, ['ge'])
-  if (has('tmod')) addRow('Toastmaster of the Day', 'TMOD', tmod, 5, ['tmod'])
-  if (has('po')) addRow('Presiding Officer Address + Poll Session', 'PO', named('po'), 10, ['po'])
+  if (has('ge')) addRow('General Evaluation Session', 'GE', named('ge'), durations.generalEvaluation, ['ge'])
+  if (has('tmod')) addRow('Toastmaster of the Day', 'TMOD', tmod, durations.tmodClosing, ['tmod'])
+  if (has('po')) addRow('Presiding Officer Address + Poll Session', 'PO', named('po'), durations.presidingClosing, ['po'])
   const overallStartTime = minutesToTime(initialStart)
-  addRow('Networking', 'All', 'All', 10)
+  addRow('Networking', 'All', 'All', durations.closingNetworking)
   const overallEndTime = minutesToTime(cursor)
 
   const agenda = {

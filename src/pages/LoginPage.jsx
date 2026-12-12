@@ -22,6 +22,8 @@ export default function LoginPage() {
   useEffect(() => {
     if (isFounderEmail(account?.email)) {
       navigate('/founder-login')
+    } else if (account?.status === 'guest') {
+      navigate('/')
     } else if (account?.status === 'approved' && !needsRolePick) {
       navigate('/dashboard')
     }

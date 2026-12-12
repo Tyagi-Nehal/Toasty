@@ -43,18 +43,18 @@ after(async () => {
 const { default: App } = await server.ssrLoadModule('/src/App.jsx')
 const source = await readFile(new URL('../src/App.jsx', import.meta.url), 'utf8')
 const paths = [...source.matchAll(/<Route\s+path="([^"]+)"/g)].map((match) => match[1]
-  .replace(':clubId', 'test-club').replace(':token', '00000000-0000-4000-8000-000000000001').replace('*', '/unknown-page'))
+  .replace(':meetingId', '123').replace(':clubId', 'test-club').replace(':token', '00000000-0000-4000-8000-000000000001').replace('*', '/unknown-page'))
 const roles = ['Visitor','Pending member','Member','President','VPE','Ass. VPE','VPM','Ass. VPM',
-  'VPPR','Ass. VPPR','Secretary','Ass. Secretary','Treasurer','Ass. Treasurer','SAA','TMOD','Grammarian','Founder','Admin']
+  'VPPR','Ass. VPPR','Secretary','Ass. Secretary','Treasurer','Ass. Treasurer','SAA','TMOD','Grammarian','Founder','Admin','Invited guest']
 
 for (const role of roles) {
   test(`Every page has an escape route for ${role}`, () => {
     globalThis.__navigationRole = role
     const account = role === 'Visitor' ? null : {
       name: 'Navigation Test', email: 'navigation@example.test', clubId: 'test-club',
-      status: role === 'Pending member' ? 'pending' : 'approved',
+      status: role === 'Pending member' ? 'pending' : role === 'Invited guest' ? 'guest' : 'approved',
       isClubAdmin: role === 'Admin',
-      excomRoles: ['Member','Pending member','TMOD','Grammarian','Founder','Admin'].includes(role) ? [] : [role],
+      excomRoles: ['Member','Pending member','TMOD','Grammarian','Founder','Admin','Invited guest'].includes(role) ? [] : [role],
     }
     globalThis.__navigationAccount = account
     if (account) memory.set('toasty_mock_account', JSON.stringify(account))
@@ -64,7 +64,7 @@ for (const role of roles) {
       const html = renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: [path] }, createElement(App)))
       if (path === '/') continue
       assert.match(html, /aria-label="Back navigation"/, `${role}: ${path}`)
-      assert.match(html, /Back to (home|dashboard|club home|club registration|ExCom dashboard)/, `${role}: ${path}`)
+      assert.match(html, /Back to (home|dashboard|club home|club registration|ExCom dashboard|Club Configurations)/, `${role}: ${path}`)
     }
   })
 }

@@ -58,3 +58,19 @@ test('morning schedules work and an existing VPE start-time override is preserve
   assert.equal(overridden.items[0].startTime, '06:10 PM')
   assert.equal(overridden.theme, 'Custom theme')
 })
+
+test('club durations drive every generated segment and networking still ends at the regular meeting start', async () => {
+  const { DEFAULT_AGENDA_DURATIONS } = await import('../src/lib/agendaDefaults.js')
+  globalThis.__toastyAgendaFixture.regularMeetingTime = '17:00'
+  globalThis.__toastyAgendaFixture.agendaDurations = { ...DEFAULT_AGENDA_DURATIONS, openingNetworking: 20, saaAddress: 7, presidingAddress: 6, tmodOpening: 9, presidingClosing: 12, closingNetworking: 3 }
+  const agenda = await generateAgenda(104, null)
+  assert.equal(agenda.overallStartTime, '04:40 PM')
+  assert.equal(agenda.items[0].endTime, '05:00 PM')
+  assert.equal(agenda.items[1].endTime, '05:07 PM')
+  assert.equal(agenda.items[2].endTime, '05:13 PM')
+  assert.equal(agenda.items[3].endTime, '05:22 PM')
+  assert.equal(agenda.overallEndTime, '05:42 PM')
+  const overridden = await generateAgenda(105, {overallStartTime:'06:00 PM'})
+  assert.equal(overridden.items[0].startTime, '06:00 PM')
+  assert.equal(overridden.items[0].endTime, '06:20 PM')
+})

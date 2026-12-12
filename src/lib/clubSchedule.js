@@ -13,10 +13,10 @@ export function clockInput(value) {
   return minutes === null ? '' : `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
 }
 
-export function agendaStartMinutes(regularMeetingTime) {
+export function agendaStartMinutes(regularMeetingTime, networkingMinutes = 15) {
   const minutes = clockMinutes(regularMeetingTime)
   if (minutes === null) throw new Error('Set a valid regular meeting time in Club Configurations before generating the agenda.')
-  return minutes - 15
+  return minutes - networkingMinutes
 }
 
 export function clubDate(timeZone = 'UTC', now = new Date()) {

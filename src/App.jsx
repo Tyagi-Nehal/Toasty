@@ -1,3 +1,5 @@
+import InvitedMeetingPage from './pages/InvitedMeetingPage.jsx'
+import PathwayProgressPage from './pages/PathwayProgressPage.jsx'
 import { Routes, Route, useLocation } from 'react-router-dom'
 import LandingPage from './pages/LandingPage.jsx'
 import ClubHomePage from './pages/ClubHomePage.jsx'
@@ -22,6 +24,7 @@ import FeedbackInboxPage from './pages/FeedbackInboxPage.jsx'
 import ExComDashboard from './pages/ExComDashboard.jsx'
 import RoleManagementPage from './pages/RoleManagementPage.jsx'
 import AgendaEditorPage from './pages/AgendaEditorPage.jsx'
+import AgendaDefaultsPage from './pages/AgendaDefaultsPage.jsx'
 import ClubConfigurationsPage from './pages/ClubConfigurationsPage.jsx'
 import PollEditorPage from './pages/PollEditorPage.jsx'
 import NewMemberApprovalsPage from './pages/NewMemberApprovalsPage.jsx'
@@ -48,6 +51,7 @@ function App() {
     <div style={{ '--back-navigation-height': pathname === '/' ? '0px' : '61px' }}>
     <PageBackNavigation />
     <Routes>
+      <Route path="/invited-meetings/:meetingId" element={<InvitedMeetingPage />} />
       <Route path="/pathways" element={<RequireApprovedAccount><PathwaysPage /></RequireApprovedAccount>} />
       <Route path="/manage-pathways" element={<RequireExcomRole role="VPE"><PathwaysPage manage /></RequireExcomRole>} />
       <Route path="/vote/:token" element={<PublicPollPage />} />
@@ -201,6 +205,10 @@ function App() {
           </RequireExcomRole>
         }
       />
+      <Route path="/pathway-progress" element={<RequireExcomRole role="VPE"><PathwayProgressPage /></RequireExcomRole>} />
+      <Route path="/club-configurations/agenda-defaults" element={
+        <RequireExcomRole role="VPE"><AgendaDefaultsPage /></RequireExcomRole>
+      } />
       <Route path="/club-configurations" element={
         <RequireExcomRole role="VPE"><ClubConfigurationsPage /></RequireExcomRole>
       } />
@@ -215,7 +223,7 @@ function App() {
       <Route
         path="/poll-editor"
         element={
-          <RequireExcomRole role="SAA">
+          <RequireExcomRole role="VPE">
             <PollEditorPage />
           </RequireExcomRole>
         }

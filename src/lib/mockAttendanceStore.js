@@ -1,3 +1,4 @@
+import { clubDate } from './clubSchedule.js'
 // Real per-meeting attendance, taken by the Secretary (supabase/schema.sql:
 // attendance). Replaces the fully local/fake AttendancePage.jsx +
 // src/data/mockAttendance.js. Also read by mockRosterStore.js's
@@ -22,9 +23,8 @@ import {
 // take attendance that same evening, right after the meeting ends.
 export async function getRecentMeetingsForAttendance(limit = 5) {
   const meetings = await getMeetings()
-  const today = new Date().toISOString().slice(0, 10)
   return meetings
-    .filter((m) => m.date && m.date <= today && !m.cancelled)
+    .filter((m) => m.date && m.date <= clubDate(m.timezone || 'UTC') && !m.cancelled)
     .slice(-limit)
     .reverse()
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import {
   Bell,
@@ -114,10 +114,10 @@ function ClubSwitcher({ account }) {
   )
 }
 
-export default function MemberLayout({ children }) {
+export default function MemberLayout({ children, guestMeeting = null }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
-  const [notifications, setNotifications] = useState(() => getNotifications())
+  const [notifications, setNotifications] = useState(() => guestMeeting ? [] : getNotifications())
   const unreadCount = notifications.filter((n) => !n.read).length
   const navigate = useNavigate()
   const location = useLocation()
@@ -130,7 +130,7 @@ export default function MemberLayout({ children }) {
   // still loading or for an account with no club on file yet.
   const clubHomeLink = account?.clubId ? `/club/${account.clubId}` : '/'
   const isExcomMember = (account?.excomRoles?.length ?? 0) > 0
-  const navLinks = [
+  const navLinks = guestMeeting ? [{ to: '/', label: 'Invitations', icon: CalendarDays }, { to: `/invited-meetings/${guestMeeting}`, label: 'Roles', icon: ClipboardList }] : [
     ...baseNavLinks,
     ...(isExcomMember
       ? [{ to: '/excom-dashboard', label: 'ExCom', icon: LayoutGrid }]
@@ -144,7 +144,7 @@ export default function MemberLayout({ children }) {
   }
 
   function toggleNotifications() {
-    if (!notifOpen) setNotifications(getNotifications())
+    if (!notifOpen) setNotifications(guestMeeting ? [] : getNotifications())
     setNotifOpen((v) => !v)
   }
 

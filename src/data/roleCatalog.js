@@ -1,12 +1,11 @@
 import { numberedRole } from '../lib/speakerPairs.js'
 
-// Club defaults allow 1–8 pairs. Individual meetings can add further numbered
-// speaker/evaluator pairs dynamically through Role Management.
-export const MAX_SPEAKER_SLOTS = 8
+// The static catalog supplies common labels; configured role boards are dynamic.
+export const CATALOG_SPEAKER_SLOTS = 8
 export const DEFAULT_SPEAKER_COUNT = 3
 
 export function isSpeakerCount(count) {
-  return Number.isInteger(count) && count >= 1 && count <= MAX_SPEAKER_SLOTS
+  return Number.isSafeInteger(count) && count >= 1 && count <= 2147483647
 }
 
 export const roleCatalog = [
@@ -39,7 +38,7 @@ export const roleCatalog = [
   // rather than every speaker followed by every evaluator — a speaker/
   // evaluator pair belongs together in the role list, matching how
   // they're actually paired up on the agenda.
-  ...Array.from({ length: MAX_SPEAKER_SLOTS }, (_, i) => [
+  ...Array.from({ length: CATALOG_SPEAKER_SLOTS }, (_, i) => [
     {
       id: `speaker-${i + 1}`,
       name: `Prepared Speaker ${i + 1}`,
@@ -76,11 +75,11 @@ export const roleCatalog = [
 // Each new meeting gets exactly the configured number of paired slots.
 // Per-meeting additions/removals remain available in Role Management.
 export function getDefaultMeetingRoleIds(speakerCount = DEFAULT_SPEAKER_COUNT) {
-  if (!isSpeakerCount(speakerCount)) throw new Error('Choose a whole number between 1 and 8 speakers.')
-  return roleCatalog.filter(({ id }) => {
-    const pair = id.match(/^(?:speaker|evaluator)-(\d+)$/)
-    return !pair || Number(pair[1]) <= speakerCount
-  }).map(({ id }) => id)
+  if (!isSpeakerCount(speakerCount)) throw new Error('Choose a positive whole number of speakers.')
+  return roleCatalog.flatMap(({ id }) => {
+    if (id === 'speaker-1') return Array.from({ length: speakerCount }, (_, index) => [`speaker-${index + 1}`, `evaluator-${index + 1}`]).flat()
+    return /^(speaker|evaluator)-/.test(id) ? [] : [id]
+  })
 }
 
 export const DEFAULT_ROLE_IDS = getDefaultMeetingRoleIds()

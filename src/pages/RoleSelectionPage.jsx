@@ -1,3 +1,5 @@
+import InvitedMeetingAgenda from '../components/InvitedMeetingAgenda.jsx'
+import MeetingSpeechDetails from '../components/MeetingSpeechDetails.jsx'
 import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { CheckCircle2, X, Lock, CircleDot, ShieldCheck } from 'lucide-react'
@@ -9,6 +11,7 @@ import {
   VPE_ONLY_ROLE_IDS,
   declineMyRole,
   getMeetingRoleEntries,
+  getInvitedMeetings,
   getMeetings,
   selectRole,
 } from '../lib/mockRolesStore.js'
@@ -57,7 +60,8 @@ function StatusBadge({ role, roleId, isMine }) {
   )
 }
 
-export default function RoleSelectionPage() {
+export default function RoleSelectionPage({ invitedMeetingId = null }) {
+  const invitedView = invitedMeetingId !== null
   const [meetings, setMeetings] = useState([])
   const [activeMeetingId, setActiveMeetingId] = useState(null)
   const [declineTarget, setDeclineTarget] = useState(null)
@@ -66,10 +70,11 @@ export default function RoleSelectionPage() {
   const [configurationError, setConfigurationError] = useState('')
   const [loading, setLoading] = useState(true)
   const [searchParams] = useSearchParams()
-  const requestedMeetingId = Number(searchParams.get('meeting')) || null
+  const requestedMeetingId = invitedMeetingId ?? (Number(searchParams.get('meeting')) || null)
 
   const refresh = useCallback(() => {
-    return Promise.all([getMeetings(), getClubConfigurations()]).then(([fetched, settings]) => {
+    return Promise.all(invitedView ? [getInvitedMeetings(), Promise.resolve({bookingMeetingCount:0})] : [getMeetings(), getClubConfigurations()]).then(([fetched, settings]) => {
+      if (invitedView && !fetched.some((meeting)=>meeting.id===requestedMeetingId)) throw new Error('This invitation is unavailable or has been revoked.')
       setMeetings(fetched)
       setConfigurations(settings)
       setConfigurationError('')
@@ -78,20 +83,21 @@ export default function RoleSelectionPage() {
         (prev) => fetched.find((m) => m.id === (prev ?? requestedMeetingId))?.id ?? upcoming?.id ?? fetched[fetched.length - 1]?.id ?? null,
       )
     }).catch((err) => {
+      if (invitedView) { setMeetings([]); setActiveMeetingId(null) }
       setConfigurations(null)
       setConfigurationError(err.message || 'Could not load meetings. Please try again.')
     }).finally(() => setLoading(false))
-  }, [requestedMeetingId])
+  }, [requestedMeetingId, invitedView])
 
   useEffect(() => {
     refresh()
     window.addEventListener('focus', refresh)
     const email = getAccount()?.email
-    if (email) getRosterStatusForEmail(email).then(setMembership)
+    if (email && !invitedView) getRosterStatusForEmail(email).then(setMembership)
     return () => window.removeEventListener('focus', refresh)
-  }, [refresh])
+  }, [refresh, invitedView])
 
-  const isActiveMember = membership?.isActive === true
+  const isActiveMember = !invitedView && membership?.isActive === true
 
   const activeMeeting = meetings.find((m) => m.id === activeMeetingId)
 
@@ -101,7 +107,7 @@ export default function RoleSelectionPage() {
 
   if (!activeMeeting) {
     return (
-      <MemberLayout>
+      <MemberLayout guestMeeting={invitedView ? activeMeetingId || requestedMeetingId || 'unavailable' : null}>
         <div className="flex min-h-[50vh] items-center justify-center">
           <div className="text-sm text-ink/50">
             <p role={configurationError ? 'alert' : undefined}>{configurationError || (loading ? 'Loading meetings...' : 'No meetings are scheduled yet.')}</p>
@@ -139,13 +145,13 @@ export default function RoleSelectionPage() {
   }
 
   return (
-    <MemberLayout>
+    <MemberLayout guestMeeting={invitedView ? activeMeetingId || requestedMeetingId || 'unavailable' : null}>
       <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-10">
         <h1 className="text-2xl font-extrabold text-ink sm:text-3xl">
-          Select Your Role
+          {invitedView ? 'Meeting Roles' : 'Select Your Role'}
         </h1>
         <p className="mt-1 text-sm text-ink/60">
-          {configurations ? `Book a role in each of the next ${configurations.bookingMeetingCount} upcoming meetings.` : 'Loading booking availability…'}
+          {invitedView ? 'You are invited to these meetings. The VPE assigns guest roles.' : configurations ? `Book a role in each of the next ${configurations.bookingMeetingCount} upcoming meetings.` : 'Loading booking availability…'}
         </p>
         {configurationError && <p role="alert" className="mt-3 text-sm text-red-700">{configurationError}</p>}
 
@@ -171,6 +177,8 @@ export default function RoleSelectionPage() {
           </select>
         </div>
 
+        {invitedView && !activeMeeting.cancelled && <InvitedMeetingAgenda key={activeMeeting.id} meetingId={activeMeeting.id} />}
+
         {activeMeeting.cancelled && (
           <div className="mt-6">
             <CancelledMeetingNotice
@@ -180,7 +188,7 @@ export default function RoleSelectionPage() {
           </div>
         )}
 
-        {!activeMeeting.cancelled && membership && !membership.isActive && (
+        {!invitedView && !activeMeeting.cancelled && membership && !membership.isActive && (
           <div className="mt-6 rounded-2xl bg-cream p-4 text-sm text-ink/60">
             Your membership is inactive — contact the Treasurer to renew. You can
             still view roles, but selecting or declining is turned off until then.
@@ -189,7 +197,7 @@ export default function RoleSelectionPage() {
 
         {!activeMeeting.cancelled && (
         <>
-        {!inBookingWindow && <p className="mt-4 rounded-2xl bg-cream p-4 text-sm text-ink/60">
+        {!invitedView && !inBookingWindow && <p className="mt-4 rounded-2xl bg-cream p-4 text-sm text-ink/60">
           New bookings are closed for this meeting. Existing assignments are kept.
         </p>}
         {/* My role card(s) — a shortage of role players can mean the VPE
@@ -210,7 +218,7 @@ export default function RoleSelectionPage() {
                   <p className="mt-1 text-lg font-bold text-ink">{role.name}</p>
                   <p className="text-sm text-ink/60">{role.description}</p>
                 </div>
-                {VPE_ONLY_ROLE_IDS.includes(role.id) ? (
+                {invitedView || VPE_ONLY_ROLE_IDS.includes(role.id) ? (
                   <p className="flex items-center gap-1.5 text-xs text-ink/40">
                     <ShieldCheck size={13} />
                     Managed by the VPE
@@ -234,12 +242,13 @@ export default function RoleSelectionPage() {
                   </button>
                 )}
               </div>
+              <MeetingSpeechDetails key={`${activeMeeting.id}-${role.id}-speech`} meeting={activeMeeting} roleId={role.id} invitedView={invitedView} />
               <RoleAgendaDetails key={`${activeMeeting.id}-${role.id}`} meeting={activeMeeting} roleId={role.id} />
             </div>
           )
         })}
 
-        {getAccount()?.isClubAdmin && (
+        {!invitedView && getAccount()?.isClubAdmin && (
           <section aria-label="Admin role-player tools" className="mt-6 rounded-3xl border border-primary/30 bg-white p-5">
             <h2 className="text-lg font-bold text-ink">Admin role-player tools</h2>
             <p className="mt-1 text-sm text-ink/60">Test SAA, TMOD, and Grammarian agenda details without changing the assigned role players.</p>
@@ -298,7 +307,7 @@ export default function RoleSelectionPage() {
                     <span
                       className="flex items-center gap-1 text-xs text-ink/40"
                       title={
-                        activeMeeting.finalized
+                        invitedView ? 'The VPE assigns guest roles' : activeMeeting.finalized
                           ? 'Roles for this meeting are finalized'
                           : !inBookingWindow
                             ? 'This meeting is outside the club’s booking window'
@@ -308,7 +317,7 @@ export default function RoleSelectionPage() {
                       }
                     >
                       <Lock size={12} />
-                      Unavailable
+                      {invitedView ? 'VPE assigns guests' : 'Unavailable'}
                     </span>
                   )}
                 </div>

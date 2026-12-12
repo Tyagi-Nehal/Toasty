@@ -1,3 +1,4 @@
+import { useAuth } from '../lib/AuthContext.jsx'
 import { Link } from 'react-router-dom'
 import Logo from './Logo.jsx'
 
@@ -17,11 +18,13 @@ const memberPageLinks = [
 // signed-in member (same redirect-to-login behavior as before, just
 // relocated from cards at the bottom of the page).
 export default function PublicNavbar({ showClubLinks = false, showMemberPageLinks = false }) {
+  const { account } = useAuth()
   return (
     <header className="sticky top-[var(--back-navigation-height,0px)] z-40 border-b border-accent/30 bg-cream/90 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
         <Logo />
         <nav className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1 sm:gap-x-5">
+          {showClubLinks && <Link to={account?.status === 'approved' ? '/dashboard' : account ? '/#invitations' : '/login'} className="text-sm font-semibold text-primary">{account?.status === 'approved' ? 'My dashboard' : account ? 'My invitations' : 'Sign in'}</Link>}
           {showMemberPageLinks && (
             <>
               {/* Hardcoded to the one real club, same shortcut ClubHomePage

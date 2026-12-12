@@ -70,6 +70,8 @@ const quickActionsByRole = [
       { to: '/role-management', label: 'View Role Status', icon: ListChecks },
       { to: '/club-configurations', label: 'Club Configurations', icon: Settings },
       { to: '/assign-mentors', label: 'Assign Mentors', icon: GraduationCap },
+      { to: '/pathway-progress', label: 'Pathway Progress', icon: GraduationCap },
+      { to: '/poll-editor', label: 'Open Poll Editor', icon: Vote },
       { to: '/manage-pathways', label: 'Manage Pathways', icon: GraduationCap },
     ],
   },
@@ -79,10 +81,6 @@ const quickActionsByRole = [
       { to: '/attendance', label: 'Submit Attendance', icon: ClipboardCheck },
       { to: '/mom', label: 'Submit MOM', icon: FileText },
     ],
-  },
-  {
-    role: 'SAA',
-    actions: [{ to: '/poll-editor', label: 'Open Poll Editor', icon: Vote }],
   },
   {
     role: 'VPM',

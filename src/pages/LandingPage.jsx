@@ -1,3 +1,4 @@
+import MeetingInvitations from '../components/MeetingInvitations.jsx'
 import {
   CalendarDays,
   Globe2,
@@ -64,6 +65,7 @@ export default function LandingPage() {
   return (
     <div className="min-h-screen bg-cream">
       <PublicNavbar showClubLinks />
+      <MeetingInvitations />
 
       {/* Hero — text on a plain background (no overlay tricks needed)
           and the 4 photos in their own tidy grid, instead of both

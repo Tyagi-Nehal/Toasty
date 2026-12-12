@@ -25,7 +25,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
 const DUE_WINDOW_MS = 14 * 24 * 60 * 60 * 1000 // 14 days
-const VPE_ONLY_ROLE_IDS = ['po', 'saa']
+const VPE_ONLY_ROLE_IDS = ['po']
 
 // Same weights as scoringWeights in src/lib/mockRosterStore.js.
 const SCORING_WEIGHTS = { attendance: 0.4, roleRecency: 0.3, frequency: 0.3 }

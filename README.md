@@ -199,10 +199,16 @@ Presidents select an IANA timezone when registering a club. The two existing
 Indian clubs were initialized to `Asia/Kolkata`. Booking windows and day-end
 checks follow club time, including DST, instead of a member's device timezone.
 
-New/reset agendas start with 15 minutes of networking before the configured
+New/reset agendas default to 15 minutes of networking before the configured
 regular start: **5 PM → networking 4:45–5 PM**, then the SAA opening. Morning
 meetings work too. Existing agenda start-time edits survive regeneration.
 The time dropdown supports the entire day, and printouts use the club timezone.
+VPEs can open **Club Configurations → Change agenda defaults** to view and save
+all 16 segment durations (1–180 whole minutes). Speaker segments repeat per
+speaker. Opening networking is subtracted from the regular meeting time so the
+SAA opening stays on time. Defaults affect generation/reset, preserving existing
+agenda edits until regeneration. The independent save RPC reuses existing club
+RLS and preserves booking, schedule, and speaker-count settings.
 
 The booking-window and schedule migrations after the agenda-mode migration
 were applied through the dashboard. The 8 December architecture snapshot is
@@ -217,7 +223,7 @@ Verified with rolled-back SQL fixtures in
 The frontend remains local until deployed.
 
 The 12 December speaker-default migration adds **Default number of speakers**
-(1–8, initially 3) in Club Configurations. New weekly and manually created
+(any positive whole number, initially 3) in Club Configurations. New weekly and manually created
 meetings get exactly that many numbered speaker/evaluator pairs, plus the
 other standard roles. Changing the default preserves existing role boards
 and assignments. Older clients that omit this setting preserve its saved value.
@@ -228,7 +234,7 @@ isolation. The Security Advisor remains at 0 errors and 22 existing warnings.
 View Role Status uses one **Add a speaker** option. Each click allocates the
 highest existing speaker number plus one and opens the matching evaluator in
 one transaction. Numbered pairs can extend beyond eight on an individual
-meeting; the club default remains 1–8. Removing a speaker removes its evaluator,
+meeting; Club Configurations also accepts counts above eight. Removing a speaker removes its evaluator,
 with both assignments reviewed before deletion. A stale confirmation is rejected
 if either assignee changes. Existing orphan evaluator assignments are preserved.
 The pair RPC migration is live; `supabase/tests/meeting-speaker-pairs.sql` passed
@@ -241,6 +247,49 @@ metadata for every permission check, so removing the grant takes effect without
 waiting for JWT expiry. Founder approvals, other clubs, and direct award/points
 ledger rewrites are excluded. The permission migration and owner-only grant
 operation are separate; publishing the frontend alone does not grant admin access.
+On 12 December 2026, the permission migration and explicit grant were applied for
+`faizaannasir06@gmail.com` in MAHE Bengaluru Toastmasters Club. Live rolled-back
+verification confirmed operational writes, cross-club denial, and founder
+approval restrictions; the production dashboard displayed ADMIN and all officer
+actions after refresh.
+
+The agenda-defaults, member-SAA/numbering, speech-project, and guest-invitation
+migrations are live as of 12 December 2026. Security Advisor reported 0 errors
+and 26 warnings, including the four new authenticated-only, explicitly guarded
+speech/invitation RPCs. The cutoff Edge Function was updated
+to include SAA in its ordinary member assignment pool; PO stays officer-only.
+Existing SAA assignments are preserved. SAA logistics editing follows the actual
+meeting assignment; holding an SAA officer appointment alone grants no logistics
+rights. Poll administration now belongs to VPE/President Quick Actions.
+
+Attendance viewing/submission, MOM submission, and published minutes use date
+selectors sorted by actual meeting dates. Historical lists default to the latest
+available meeting; upcoming lists default to the nearest future meeting.
+Numeric agenda labels sequence upcoming regular meetings chronologically after
+the edited number, skipping custom labels, cancelled meetings and locked history.
+Automatic creation follows the preceding regular meeting number rather than a
+historical row count. MAHE's upcoming sequence was verified as 38–42.
+
+VPE **Pathway Progress** lists members' enrolled paths, recorded projects and
+speech declarations. Speakers declare their enrolled pathway, numeric Level
+(1–5), and Project number in Roles; paired evaluators receive only the selected
+project details, without broader access to private pathway notes. Reassignment
+and cancellation hide stale declarations. External invited speakers can declare
+their path without being enrolled into the host club.
+
+Each meeting's guest list sits above the notification log in Role Management.
+The VPE records designation, name and normalized email; assignment and agenda
+name selectors include that meeting's guests. Invitations appear on the signed-in
+landing page and open the shared Roles interface. **Guests view roles; the VPE
+assigns them.** Assigned guests can contribute their SAA/TMOD/Grammarian or speech
+fields, but cannot self-book, override assignments, or edit the full agenda.
+Invitations never alter `current_club_id()` or manufacture membership. RLS adds
+meeting-specific reads to meetings, role boards and agendas; other meetings,
+private club data and other guests' emails remain inaccessible. The private
+invitation helper checks the current confirmed Auth identity and revocation flag.
+`supabase/tests/meeting-guest-access.sql` passed against production with rolled-back
+fixtures: direct allowed/denied reads and writes, revocation, sequential numbering,
+and nine speaker/evaluator pairs. No fixture data was retained.
 
 ## Development commands
 

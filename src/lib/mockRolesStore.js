@@ -1,3 +1,4 @@
+import { getMyMeetingInvitations } from './meetingGuests.js'
 // Real meetings + per-meeting role assignments (supabase/schema.sql:
 // meetings, meeting_role_assignments — seeded once from the club's real
 // meeting roster, see supabase/seed-meetings.sql). Read by the
@@ -33,29 +34,17 @@ import {
   scoreRoleSelfSelect,
   scorePresidentPresiding,
 } from './mockPointsStore.js'
-import { getNameForRole, getEmailForRole } from './mockExcomRegistry.js'
+import { getEmailForRole } from './mockExcomRegistry.js'
 import { getClubById } from './mockClubRegistry.js'
 
 const LOG_KEY = 'toasty_role_notifications'
 const MAX_LOG_ENTRIES = 25
 
-// Presiding Officer and Sergeant at Arms are meeting-conducting roles
-// always held by the same real ExCom officers, not roles any member
-// picks — only the VPE assigns them (via Override), never self-select
-// or auto-assign. Backed by an RLS policy of the same name/intent on
-// meeting_role_assignments, not just this client-side gate.
-export const VPE_ONLY_ROLE_IDS = ['po', 'saa']
+// The Presiding Officer follows the President; SAA is a member-bookable role.
+export const VPE_ONLY_ROLE_IDS = ['po']
 
-// Who a fixed officer role should resolve to right now — SAA is a real
-// appointed ExCom role (excom_appointments), PO isn't a separate
-// appointment at all, it's always whoever's President. Used by
-// fillFixedOfficerRoles below to auto-fill these two slots instead of
-// leaving them for the VPE to type in by hand every meeting (which
-// previously meant the per-meeting "SAA" could silently be someone
-// other than the actual appointed SAA).
 async function resolveFixedRoleAssignee(roleId, clubId) {
   let assignee = null
-  if (roleId === 'saa') assignee = await getNameForRole('SAA', clubId)
   if (roleId === 'po') {
     const club = await getClubById(clubId)
     assignee = club?.presidentName ? { name: club.presidentName, email: club.presidentEmail } : null
@@ -240,6 +229,10 @@ async function fetchRawViews() {
     supabase.from('meeting_role_assignments').select('*').eq('club_id', clubId),
   ])
 
+  return buildMeetingViews(meetings, assignments, account)
+}
+
+function buildMeetingViews(meetings, assignments, account) {
   return (meetings ?? []).map((m) => {
     const meetingAssignments = (assignments ?? []).filter((a) => a.meeting_id === m.id)
     // Measured against the END of the meeting's calendar day (23:59:59),
@@ -316,13 +309,13 @@ async function runDueAutoAssignments(views) {
   return true
 }
 
-// Opportunistic fill for PO/SAA, same shape as the auto-assign catch-up
+// Opportunistic fill for PO, same shape as the auto-assign catch-up
 // above — no backend/cron, so this runs whenever a VPE/President's
 // session fetches meetings. Only ever touches a slot that's still
 // genuinely 'open' (never overwrites a VPE's deliberate Override for a
 // real exception), and only on upcoming, non-cancelled, non-finalized
 // meetings — never rewrites history on a past or already-locked-in
-// meeting. Self-healing: if the SAA appointment or President changes,
+// meeting. Self-healing: if the President changes,
 // every still-open slot on the next fetch picks up the new person.
 async function fillFixedOfficerRoles(views) {
   const clubId = getAccount()?.clubId
@@ -366,6 +359,18 @@ export async function getMeetings() {
     if (ranAutoAssign || filledOfficers) views = await fetchRawViews()
   }
   return views
+}
+
+export async function getInvitedMeetings() {
+  const invitations = await getMyMeetingInvitations()
+  if (!invitations.length) return []
+  const ids = invitations.map((invitation)=>invitation.meeting_id)
+  const [meetingResult, roleResult] = await Promise.all([
+    supabase.from('meetings').select('*,clubs(timezone)').in('id',ids).order('meeting_date'),
+    supabase.from('meeting_role_assignments').select('*').in('meeting_id',ids),
+  ])
+  if (meetingResult.error || roleResult.error) throw meetingResult.error || roleResult.error
+  return buildMeetingViews(meetingResult.data, roleResult.data, getAccount())
 }
 
 export async function getMeeting(meetingId) {
@@ -839,11 +844,12 @@ export async function rescheduleMeeting(meetingId, newDate) {
 export async function createMeetingForDate(date, time) {
   const clubId = getAccount()?.clubId
   const [meetings, configurations] = await Promise.all([getMeetings(), getClubConfigurations(clubId)])
-  const position = meetings.filter((m) => m.date && m.date < date).length + 1
+  const previous = [...meetings].filter((m) => m.date && m.date < date && !m.cancelled && /^Meeting \d+$/i.test(m.label)).sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id).at(-1)
+  const position = previous ? Number(previous.label.match(/\d+$/)[0]) + 1 : 1
   const label = `Meeting ${position}`
   const { data, error } = await supabase
     .from('meetings')
-    .insert({ label, meeting_date: date, time: time || '5:15 PM', finalized: false, club_id: clubId })
+    .insert({ label, meeting_date: date, time: time || configurations.regularMeetingTime, finalized: false, club_id: clubId })
     .select('id')
     .single()
   if (error) {

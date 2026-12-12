@@ -1,7 +1,8 @@
+import MeetingDateSelect from '../components/MeetingDateSelect.jsx'
+import { defaultAgendaMeeting } from '../lib/agendaDetails.js'
 import { useEffect, useState } from 'react'
 import {
   FileText,
-  Clock,
   MapPin,
   Mic,
   MessageSquare,
@@ -81,19 +82,23 @@ export default function MOMPage() {
   const [activeMeetingId, setActiveMeetingId] = useState(null)
   const [mom, setMom] = useState(null)
   const [submitted, setSubmitted] = useState(false)
+  const [loadError, setLoadError] = useState('')
 
   useEffect(() => {
     getMeetings().then((fetched) => {
       setMeetings(fetched)
-      const upcoming = findNextActiveMeeting(fetched)
+      const upcoming = defaultAgendaMeeting(fetched)
       setActiveMeetingId((prev) => prev ?? upcoming?.id ?? fetched[fetched.length - 1]?.id ?? null)
-    })
+    }).catch((err)=>setLoadError(err.message))
   }, [])
 
   useEffect(() => {
     if (!activeMeetingId) return
+    let cancelled=false
+    setMom(null); setSubmitted(false); setLoadError('')
     const meeting = meetings.find((m) => m.id === activeMeetingId)
     getSubmittedMOM(activeMeetingId).then((existing) => {
+      if(cancelled)return
       if (existing) {
         setMom(existing)
         setSubmitted(true)
@@ -120,7 +125,8 @@ export default function MOMPage() {
       }
       setMom(blank)
       setSubmitted(false)
-    })
+    }).catch((err)=>{if(!cancelled)setLoadError(err.message)})
+    return ()=>{cancelled=true}
   }, [activeMeetingId, meetings])
 
   const activeMeeting = meetings.find((m) => m.id === activeMeetingId)
@@ -174,7 +180,7 @@ export default function MOMPage() {
     return (
       <MemberLayout>
         <div className="flex min-h-[50vh] items-center justify-center">
-          <p className="text-sm text-ink/50">Loading meetings...</p>
+          <p role={loadError ? "alert" : undefined} className="text-sm text-ink/50">{loadError || "Loading meetings..."}</p>
         </div>
       </MemberLayout>
     )
@@ -218,29 +224,7 @@ export default function MOMPage() {
         </div>
 
         {/* Meeting tabs */}
-        <div className="mt-4 flex gap-2 overflow-x-auto">
-          {visibleMeetings.map((m) => {
-            const active = m.id === activeMeetingId
-            return (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => setActiveMeetingId(m.id)}
-                className={`shrink-0 rounded-2xl border px-4 py-2.5 text-left transition ${
-                  active
-                    ? 'border-primary bg-primary text-cream'
-                    : 'border-accent/30 bg-white text-ink hover:border-primary/50'
-                }`}
-              >
-                <p className="text-sm font-semibold">{m.label}</p>
-                <p className={`text-xs ${active ? 'text-cream/80' : 'text-ink/50'}`}>
-                  {m.dateLabel}
-                  {m.cancelled ? ' · Cancelled' : ''}
-                </p>
-              </button>
-            )
-          })}
-        </div>
+        <MeetingDateSelect meetings={visibleMeetings} value={activeMeetingId} onChange={setActiveMeetingId} />
 
         {activeMeeting.cancelled ? (
           <div className="mt-6">

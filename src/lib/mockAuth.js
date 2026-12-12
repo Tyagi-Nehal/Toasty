@@ -1,3 +1,5 @@
+import { getMyMeetingInvitations } from './meetingGuests.js'
+import { supabase } from './supabaseClient.js'
 import { hasClubAdminAccess } from './clubAdmin.js'
 import { getRolesForEmail, getNamesByRoleForEmail, ASSOCIATE_ELIGIBLE_ROLES } from './mockExcomRegistry.js'
 import { verifyPresident, setActiveClub } from './mockClubRegistry.js'
@@ -60,6 +62,8 @@ export async function syncAccountFromSupabaseUser(user) {
     ? { roles: ['President'], clubId: presidentClubId }
     : await getRolesForEmail(email)
 
+  let invitations = []
+  try { invitations = await getMyMeetingInvitations() } catch { /* Older environments may not have invitations yet. */ }
   let status, resolvedName, clubId, clubName
   let excomRoleNames = {}
   if (roles.length > 0) {
@@ -77,7 +81,13 @@ export async function syncAccountFromSupabaseUser(user) {
     resolvedName = registeredName || googleName || email
     status = 'approved'
   } else {
-    const signup = await getOrCreateSignupStatus({
+    let invitedSignup = null
+    if (invitations.length) {
+      const { data } = await supabase.from('member_signups').select('name,status,club_id').eq('email',email).maybeSingle()
+      invitedSignup = data?.status === 'approved' ? { name:data.name,status:data.status,clubId:data.club_id }
+        : { name:invitations[0].guest_name || googleName || email,status:'guest',clubId:null }
+    }
+    const signup = invitedSignup ?? await getOrCreateSignupStatus({
       email,
       name: typedName || googleName || email,
       appliedForExcom,
@@ -107,6 +117,7 @@ export async function syncAccountFromSupabaseUser(user) {
     status,
     excomRoles: isClubAdmin ? ['Admin', ...roles] : roles,
     isClubAdmin,
+    invitations,
     excomRoleNames,
     appliedForExcom,
     clubId,

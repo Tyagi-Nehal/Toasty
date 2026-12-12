@@ -4,7 +4,7 @@ import MemberLayout from '../components/MemberLayout.jsx'
 import { getClubConfigurations, saveClubConfigurations } from '../lib/clubConfigurations.js'
 import { isBookingMeetingCount } from '../lib/meetingBooking.js'
 import { WEEKDAYS } from '../lib/clubSchedule.js'
-import { isSpeakerCount, MAX_SPEAKER_SLOTS } from '../data/roleCatalog.js'
+import { isSpeakerCount } from '../data/roleCatalog.js'
 
 export default function ClubConfigurationsPage() {
   const [count, setCount] = useState('')
@@ -40,7 +40,7 @@ export default function ClubConfigurationsPage() {
       return
     }
     if (!isSpeakerCount(Number(speakers))) {
-      setError('Choose a whole number between 1 and 8 speakers.')
+      setError('Choose a positive whole number of speakers.')
       return
     }
     setSaving(true)
@@ -63,6 +63,11 @@ export default function ClubConfigurationsPage() {
         <Link to="/excom-dashboard" className="text-sm font-semibold text-primary">← ExCom dashboard</Link>
         <h1 className="mt-4 text-2xl font-extrabold text-ink sm:text-3xl">Club Configurations</h1>
         <p className="mt-1 text-sm text-ink/60">Manage how members plan and book meetings in your club.</p>
+        <section className="mt-6 rounded-3xl border border-accent/30 bg-white p-6">
+          <h2 className="text-lg font-bold text-ink">Agenda defaults</h2>
+          <p className="mt-2 text-sm text-ink/60">Set the default time for each segment when generating an agenda.</p>
+          <Link to="/club-configurations/agenda-defaults" className="mt-4 inline-block rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-cream">Change agenda defaults</Link>
+        </section>
         {loading ? <p className="mt-6 text-sm text-ink/50">Loading configurations…</p> : (
           <form onSubmit={save} className="mt-6 rounded-3xl border border-accent/30 bg-white p-6">
             <h2 className="text-lg font-bold text-ink">Meeting bookings</h2>
@@ -78,14 +83,9 @@ export default function ClubConfigurationsPage() {
             <p className="mt-2 text-xs text-ink/50">Reducing this number keeps existing role assignments. Finalized meetings stay locked for new bookings.</p>
             <h2 className="mt-7 text-lg font-bold text-ink">Meeting roles</h2>
             <label htmlFor="default-speaker-count" className="mt-4 block text-sm font-medium text-ink">Default number of speakers</label>
-            <select id="default-speaker-count" required value={speakers} disabled={saving} aria-describedby="speaker-count-description"
+            <input id="default-speaker-count" type="number" min="1" step="1" required value={speakers} disabled={saving} aria-describedby="speaker-count-description"
               onChange={(event) => { setSpeakers(event.target.value); setMessage('') }}
-              className="mt-2 w-full max-w-xs rounded-lg border border-accent/30 bg-cream px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-60">
-              <option value="" disabled>Choose a speaker count</option>
-              {Array.from({ length: MAX_SPEAKER_SLOTS }, (_, index) => index + 1).map((number) => (
-                <option key={number} value={number}>{number} speaker{number === 1 ? '' : 's'} + {number} evaluator{number === 1 ? '' : 's'}</option>
-              ))}
-            </select>
+              className="mt-2 w-full max-w-xs rounded-lg border border-accent/30 bg-cream px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-60" />
             <p id="speaker-count-description" className="mt-3 text-sm text-ink/60">New meetings open only this many speaker slots, each with its own evaluator slot. Other meeting roles stay available.</p>
             <p className="mt-2 text-xs text-ink/50">Existing meetings and assignments are kept. Customize an existing meeting in Role Management.</p>
             <h2 className="mt-7 text-lg font-bold text-ink">Regular club schedule</h2>
@@ -102,7 +102,7 @@ export default function ClubConfigurationsPage() {
                   className="mt-2 w-full rounded-lg border border-accent/30 bg-cream px-3 py-2 text-sm" />
               </label>
             </div>
-            <p className="mt-3 text-sm text-ink/60">Club timezone: {timezone?.replaceAll('_', ' ') || 'Not set'}. Agenda networking starts 15 minutes before the regular meeting time.</p>
+            <p className="mt-3 text-sm text-ink/60">Club timezone: {timezone?.replaceAll('_', ' ') || 'Not set'}. Opening networking precedes the regular meeting time; set its duration in Agenda Defaults.</p>
             <p className="mt-2 text-xs text-ink/50">Schedule changes apply to newly created meetings. Existing dates and bookings are kept; use Role Management to reschedule an existing meeting.</p>
             <button type="submit" disabled={saving || count === '' || speakers === ''}
               className="mt-5 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-cream disabled:opacity-40">

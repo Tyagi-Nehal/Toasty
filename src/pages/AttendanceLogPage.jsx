@@ -1,3 +1,5 @@
+import MeetingDateSelect from '../components/MeetingDateSelect.jsx'
+import { defaultAgendaMeeting } from '../lib/agendaDetails.js'
 import { useEffect, useState } from 'react'
 import { ClipboardCheck, CheckSquare, Square, Hourglass } from 'lucide-react'
 import MemberLayout from '../components/MemberLayout.jsx'
@@ -15,9 +17,9 @@ export default function AttendanceLogPage() {
   const [loadError, setLoadError] = useState(null)
 
   useEffect(() => {
-    getRecentMeetingsForAttendance(50).then((fetched) => {
+    getRecentMeetingsForAttendance(500).then((fetched) => {
       setMeetings(fetched)
-      setActiveMeetingId((prev) => prev ?? fetched[0]?.id ?? null)
+      setActiveMeetingId((prev) => prev ?? defaultAgendaMeeting(fetched)?.id ?? null)
     })
   }, [])
 
@@ -74,28 +76,7 @@ export default function AttendanceLogPage() {
         </p>
 
         {/* Meeting picker */}
-        <div className="mt-6 flex gap-2 overflow-x-auto">
-          {meetings.map((m) => {
-            const active = m.id === activeMeetingId
-            return (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => setActiveMeetingId(m.id)}
-                className={`shrink-0 rounded-2xl border px-4 py-2.5 text-left transition ${
-                  active
-                    ? 'border-primary bg-primary text-cream'
-                    : 'border-accent/30 bg-white text-ink hover:border-primary/50'
-                }`}
-              >
-                <p className="text-sm font-semibold">{m.label}</p>
-                <p className={`text-xs ${active ? 'text-cream/80' : 'text-ink/50'}`}>
-                  {m.dateLabel}
-                </p>
-              </button>
-            )
-          })}
-        </div>
+        <MeetingDateSelect meetings={meetings} value={activeMeetingId} onChange={setActiveMeetingId} />
 
         {loadError && <p role="alert" className="mt-6 text-sm text-red-700">{loadError}</p>}
         {!loading && !loadError && activeMeeting && (

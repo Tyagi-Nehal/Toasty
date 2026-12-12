@@ -4,7 +4,7 @@ import { getDefaultMeetingRoleIds, DEFAULT_ROLE_IDS, isSpeakerCount } from '../s
 
 test('every permitted speaker count opens exactly its paired evaluators and preserves the other standard roles', () => {
   const fixed = ['saa','po','tmod','ge','ttm','timer','ah-counter','grammarian','listener']
-  for (let count = 1; count <= 8; count++) {
+  for (let count = 1; count <= 12; count++) {
     const ids = getDefaultMeetingRoleIds(count)
     assert.equal(ids.length, 9 + 2 * count)
     assert.deepEqual(ids.filter((id) => !/^(speaker|evaluator)-/.test(id)), fixed)
@@ -16,8 +16,8 @@ test('every permitted speaker count opens exactly its paired evaluators and pres
 })
 
 test('invalid speaker counts cannot create an incomplete role board', () => {
-  for (const count of [0,9,-1,1.5,NaN,Infinity,'2',null]) {
+  for (const count of [0,-1,1.5,NaN,Infinity,'2',null,2147483648]) {
     assert.equal(isSpeakerCount(count),false)
-    assert.throws(() => getDefaultMeetingRoleIds(count),/between 1 and 8/)
+    assert.throws(() => getDefaultMeetingRoleIds(count),/positive whole number/)
   }
 })

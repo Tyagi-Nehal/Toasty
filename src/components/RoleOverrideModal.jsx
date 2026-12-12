@@ -1,27 +1,10 @@
 import { useState } from 'react'
 import { UserCog, X } from 'lucide-react'
 
-const OTHER_VALUE = '__other__'
-
-// roster: [{ name, email }] — the real club roster, so the VPE picks a
-// name Toasty already knows instead of typing one that might not match
-// anyone (a typo, a slightly different spelling) and would otherwise
-// leave taken_by_email empty — nobody actually tied to the assignment,
-// silently unnotifiable. "Other" is the deliberate escape hatch for a
-// real non-member guest, where there's genuinely no email to attach.
-export default function RoleOverrideModal({ roleName, currentAssignee, roster, onClose, onConfirm }) {
-  const currentMember = roster?.find((m) => m.name === currentAssignee)
-  const [selected, setSelected] = useState(currentMember ? currentMember.email : currentAssignee ? OTHER_VALUE : '')
-  const [guestName, setGuestName] = useState(currentMember ? '' : (currentAssignee ?? ''))
-
-  const isOther = selected === OTHER_VALUE
-
+export default function RoleOverrideModal({ roleName, currentAssignee, currentAssigneeEmail, roster, onClose, onConfirm }) {
+  const currentMember = roster?.find((m) => currentAssigneeEmail ? m.email.toLowerCase() === currentAssigneeEmail.toLowerCase() : m.name === currentAssignee)
+  const [selected, setSelected] = useState(currentMember?.email ?? (currentAssignee ? '__current__' : ''))
   function handleConfirm() {
-    if (isOther) {
-      const trimmed = guestName.trim()
-      onConfirm({ takenBy: trimmed || null, takenByEmail: null })
-      return
-    }
     const member = roster?.find((m) => m.email === selected)
     onConfirm({ takenBy: member?.name ?? null, takenByEmail: member?.email ?? null })
   }
@@ -60,27 +43,16 @@ export default function RoleOverrideModal({ roleName, currentAssignee, roster, o
           onChange={(e) => setSelected(e.target.value)}
           className="mt-1.5 w-full rounded-xl border border-accent/40 bg-cream px-4 py-2.5 text-sm text-ink focus:border-primary focus:outline-none"
         >
+          {currentAssignee && !currentMember && <option value="__current__" disabled>Current assignee: {currentAssignee} — add to the guest list to reselect</option>}
           <option value="">Leave blank to reopen this role</option>
           {roster?.map((member) => (
             <option key={member.email} value={member.email}>
-              {member.name}
+              {member.isGuest ? `${member.designation} ${member.name} · Guest` : member.name}
             </option>
           ))}
-          <option value={OTHER_VALUE}>Other (guest)…</option>
         </select>
 
-        {isOther && (
-          <input
-            type="text"
-            autoFocus
-            value={guestName}
-            onChange={(e) => setGuestName(e.target.value)}
-            placeholder="Guest's name"
-            className="mt-2 w-full rounded-xl border border-accent/40 bg-cream px-4 py-2.5 text-sm text-ink focus:border-primary focus:outline-none"
-          />
-        )}
-
-        {(selected || (isOther && guestName.trim())) && (
+        {selected && (
           <p className="mt-3 text-xs text-ink/50">
             Assigning someone here always marks the role as auto-assigned — only a
             member picking it themselves counts as self-selected.
@@ -98,6 +70,7 @@ export default function RoleOverrideModal({ roleName, currentAssignee, roster, o
           <button
             type="button"
             onClick={handleConfirm}
+            disabled={selected === '__current__'}
             className="flex-1 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-cream shadow-md shadow-primary/20 transition hover:bg-primary-dark"
           >
             Save

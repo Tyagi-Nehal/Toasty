@@ -67,6 +67,11 @@ begin
     ('public.guard_member_meeting_booking()', 'if auth.uid() is null then raise exception ''Please sign in before booking a role.''; end if;', 'if auth.uid() is null then raise exception ''Please sign in before booking a role.''; end if; if new.club_id=public.current_club_id() and toasty_private.is_club_test_admin(new.club_id) then return new; end if;')
   ) guards(signature,needle,replacement) loop
     select prosrc,pg_get_functiondef(oid) into strict original,definition from pg_proc where oid=target.signature::regprocedure;
+    -- The inspected production scheduler uses compact equality formatting.
+    if target.signature='public.ensure_upcoming_club_meetings()' and position(target.needle in original)=0 then
+      target.needle:=replace(target.needle,' = ','=');
+      target.replacement:=replace(target.replacement,' = ','=');
+    end if;
     if position(target.needle in original)=0 or length(original)-length(replace(original,target.needle,''))<>length(target.needle) then
       raise exception 'Expected authorization guard missing or ambiguous in %; inspect live state.',target.signature;
     end if;

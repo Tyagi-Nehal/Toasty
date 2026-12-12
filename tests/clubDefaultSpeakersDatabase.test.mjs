@@ -30,9 +30,10 @@ test('the deployed scheduler uses the VPE speaker default with paired slots, leg
       grant usage,select on all sequences in schema public to authenticated;
     `)
     for (const file of ['20261211161152_club_configurations_booking_window.sql',
-      '20261211163227_club_schedule_timezone_auto_meetings.sql','20261212080356_club_default_speaker_count.sql']) {
+      '20261211163227_club_schedule_timezone_auto_meetings.sql','20261212080356_club_default_speaker_count.sql','20261212085205_club_agenda_defaults.sql']) {
       await db.exec(await readFile(new URL('../supabase/migrations/'+file,import.meta.url),'utf8'))
     }
+    await db.exec(await readFile(new URL('../supabase/tests/club-agenda-defaults.sql',import.meta.url),'utf8'))
     await db.exec(await readFile(new URL('../supabase/tests/club-default-speakers.sql',import.meta.url),'utf8'))
     assert.equal((await db.query('select count(*)::int n from meetings')).rows[0].n,0,'fixtures must roll back')
     assert.equal((await db.query("select count(*)::int n from pg_proc where proname='save_club_configurations'")).rows[0].n,1,'RPC must not be ambiguous')
