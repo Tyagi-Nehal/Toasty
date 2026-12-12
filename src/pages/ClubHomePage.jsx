@@ -1,3 +1,4 @@
+import { useAuth } from '../lib/AuthContext.jsx'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import {
@@ -99,6 +100,7 @@ function ContentBlockSection({ id, title, blocks, emptyMessage, onPhotoClick }) 
 }
 
 export default function ClubHomePage() {
+  const { account, loading:authLoading }=useAuth()
   const { clubId } = useParams()
   const location = useLocation()
   const [isJoinOpen, setIsJoinOpen] = useState(false)
@@ -223,11 +225,11 @@ export default function ClubHomePage() {
 
           <div className="mt-8 flex flex-wrap gap-3">
             <Link
-              to="/login"
+              to={account ? account.status==='approved' ? '/dashboard' : '/invitations' : '/login'}
               className="flex items-center gap-2 rounded-full bg-cream px-6 py-3 text-sm font-semibold text-primary shadow-md shadow-ink/10 transition hover:bg-white"
             >
               <LogIn size={18} />
-              Login
+              {authLoading ? 'Loading…' : account ? account.status==='approved' ? 'My dashboard' : 'My invitations' : 'Login'}
             </Link>
             <button
               type="button"

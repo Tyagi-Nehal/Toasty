@@ -1,3 +1,4 @@
+import { getMeetingGuestRoleNames } from './meetingGuests.js'
 // Per-meeting agenda — backed by Supabase (supabase/schema.sql,
 // `agendas` table) so a VPE's edits are visible to members on their own
 // devices, not just in the VPE's own browser (the earlier localStorage
@@ -255,10 +256,11 @@ export async function generateAgenda(meetingId, existingAgenda) {
   const meeting = await getMeeting(meetingId)
   const configurations = await getClubConfigurations()
   const durations = agendaDurations(configurations.agendaDurations)
+  const guestNames = new Map((await getMeetingGuestRoleNames(meetingId)).map((guest)=>[guest.role_id, `${guest.designation} ${guest.name}`]))
   const has = (roleId) => roleId in meeting.roles
   const named = (roleId) => {
     const takenBy = meeting.roles[roleId]?.takenBy
-    return takenBy ? `TM ${shortenName(takenBy)}` : ''
+    return takenBy ? guestNames.get(roleId) ?? `TM ${shortenName(takenBy)}` : ''
   }
   const tmod = has('tmod') ? named('tmod') : ''
 
@@ -391,20 +393,21 @@ export async function addAgendaRow(meetingId, agenda) {
 // visible the next time either page is opened. Legacy officer defaults
 // are linked on load; deliberate manual name overrides stay untouched. Returns
 // the possibly-updated agenda; persists only if something changed.
-export async function syncAgendaWithRoleBoard(meetingId, agenda) {
+export async function syncAgendaWithRoleBoard(meetingId, agenda, { meeting: suppliedMeeting = null, readOnly = false } = {}) {
   if (!agenda?.items?.length) return agenda
-  const meeting = await getMeeting(meetingId)
+  const meeting = suppliedMeeting ?? await getMeeting(meetingId)
   if (!meeting) return agenda
+  const guestNames = new Map((await getMeetingGuestRoleNames(meetingId)).map((guest)=>[guest.role_id, `${guest.designation} ${guest.name}`]))
   const named = (roleId) => {
     const takenBy = meeting.roles[roleId]?.takenBy
-    return takenBy ? `TM ${shortenName(takenBy)}` : ''
+    return takenBy ? guestNames.get(roleId) ?? `TM ${shortenName(takenBy)}` : ''
   }
   const items = syncAgendaRoleItems(agenda.items, named)
   const changed = items.some((item, index) => item !== agenda.items[index])
   if (!changed) return agenda
   const next = { ...agenda, items, updatedAt: new Date().toISOString() }
   // Members can render fresh role names without needing officer write access.
-  return hasExcomRole('VPE') ? persistAgenda(meetingId, next) : next
+  return !readOnly && hasExcomRole('VPE') ? persistAgenda(meetingId, next) : next
 }
 
 export async function removeAgendaRow(meetingId, agenda, itemId) {

@@ -1,3 +1,4 @@
+import { useInvitation } from '../lib/InvitationContext.jsx'
 import { useEffect, useState } from 'react'
 import { Award, CalendarDays, ImageOff } from 'lucide-react'
 import MemberLayout from '../components/MemberLayout.jsx'
@@ -6,17 +7,19 @@ import { getMeetings } from '../lib/mockRolesStore.js'
 import { getAllMeetingPhotos } from '../lib/mockPhotoStore.js'
 
 export default function PhotoMemoriesPage() {
-  const [dateFilter, setDateFilter] = useState('all')
+  const invitation=useInvitation()
+  const invitedMeetings=invitation?.meetings
+  const [dateFilter, setDateFilter] = useState(invitation ? String(invitation.meetingId) : 'all')
   const [activeMeeting, setActiveMeeting] = useState(null)
   const [photoMemories, setPhotoMemories] = useState([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    getMeetings().then(async (meetings) => {
-      setPhotoMemories(await getAllMeetingPhotos(meetings))
+    ;(invitedMeetings ? Promise.resolve(invitedMeetings) : getMeetings()).then(async (meetings) => {
+      setPhotoMemories(await getAllMeetingPhotos(meetings,Boolean(invitedMeetings)))
       setLoading(false)
     })
-  }, [])
+  }, [invitedMeetings])
 
   // dateFilter comes from a <select>, whose values are always strings —
   // meetingId is a number, so this needs a string comparison or every
@@ -53,11 +56,11 @@ export default function PhotoMemoriesPage() {
             <CalendarDays size={16} className="text-primary" />
             <select
               value={dateFilter}
-              onChange={(e) => setDateFilter(e.target.value)}
+              onChange={(e) => {setDateFilter(e.target.value);if(invitation && e.target.value!=='all')invitation.select(Number(e.target.value))}}
               className="rounded-xl border border-accent/40 bg-white px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none"
             >
               <option value="all">All meetings</option>
-              {photoMemories.map((m) => (
+              {(invitation ? invitation.meetings.map((meeting)=>({meetingId:meeting.id,label:meeting.label,fullDateLabel:meeting.dateLabel})) : photoMemories).map((m) => (
                 <option key={m.meetingId} value={m.meetingId}>
                   {m.label ? `${m.label} — ` : ''}
                   {m.fullDateLabel}

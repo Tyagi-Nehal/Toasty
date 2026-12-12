@@ -23,6 +23,9 @@ test('guest invitations enforce meeting-only reads in RLS, VPE-only assignment, 
       select id,club_id,'speaker-1','auto','Invited Guest','guest@example.invalid' from meetings where label='Invited meeting';
     insert into meeting_role_assignments(meeting_id,club_id,role_id,status,taken_by_name,taken_by_email)
       select id,club_id,'evaluator-1','auto','Evaluator','evaluator@example.invalid' from meetings where label='Invited meeting';
+    insert into moms(meeting_id,club_id,content) select id,club_id,'{}' from meetings;
+    insert into attendance(meeting_id,club_id,member_name,member_email,present) select id,club_id,'Attendee','attendee@example.invalid',true from meetings;
+    insert into meeting_photos(meeting_id,club_id,photos) select id,club_id,'[]' from meetings;
     insert into club_configurations(club_id) values('guest-a'),('guest-b');
     insert into feedback(club_id,subject,message) values('guest-a','Private','Not guest meeting content');
     insert into meeting_guests(meeting_id,club_id,designation,name,email)
@@ -46,6 +49,17 @@ test('guest invitations enforce meeting-only reads in RLS, VPE-only assignment, 
   assert.equal((await db.query('select * from meeting_role_assignments where meeting_id=$1',[hidden])).rows.length,0)
   assert.equal((await db.query('select * from agendas where meeting_id=$1',[hidden])).rows.length,0)
   assert.equal((await db.query('select * from agendas')).rows.length,2)
+  const displayNames=(await db.query('select * from get_meeting_guest_role_names($1)',[invited])).rows
+  assert.equal(displayNames.find((row)=>row.role_id==='speaker-1').designation,'Guest')
+  assert.ok(displayNames.every((row)=>!('email' in row)))
+  assert.equal((await db.query('select * from get_meeting_guest_role_names($1)',[hidden])).rows.length,0)
+  for(const table of ['moms','attendance','meeting_photos']){
+    assert.equal((await db.query(`select * from ${table}`)).rows.length,2,table+' must be invitation-scoped')
+    assert.equal((await db.query(`select * from ${table} where meeting_id=$1`,[hidden])).rows.length,0)
+  }
+  assert.equal((await db.query("update moms set content='{}' where meeting_id=$1 returning meeting_id",[invited])).rows.length,0)
+  assert.equal((await db.query("update attendance set present=false where meeting_id=$1 returning meeting_id",[invited])).rows.length,0)
+  assert.equal((await db.query("update meeting_photos set photos='[]' where meeting_id=$1 returning meeting_id",[invited])).rows.length,0)
   assert.equal((await db.query('select * from feedback')).rows.length,0)
   assert.equal((await db.query('select * from club_configurations')).rows.length,0)
   assert.equal((await db.query('select * from meeting_guests')).rows.length,2,'guest must not see other guests email addresses')
@@ -70,6 +84,7 @@ test('guest invitations enforce meeting-only reads in RLS, VPE-only assignment, 
   await db.query("update meeting_guests set revoked_at=now() where meeting_id=$1 and email='guest@example.invalid'",[invited])
   await identity(1,'guest@example.invalid')
   assert.deepEqual((await db.query('select id from meetings')).rows.map(r=>r.id),[foreign])
+  for(const table of ['moms','attendance','meeting_photos'])assert.equal((await db.query(`select * from ${table} where meeting_id=$1`,[invited])).rows.length,0,'revocation must close '+table)
   assert.equal((await db.query('select * from get_meeting_speeches($1)',[invited])).rows.length,0)
   await assert.rejects(db.query("select save_saa_agenda_details($1,'Online','https://example.invalid/revoked','')",[invited]),/unavailable/)
   await identity(1,'guest@example.invalid','anon')

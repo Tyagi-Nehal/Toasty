@@ -1,3 +1,4 @@
+import { useInvitation } from '../lib/InvitationContext.jsx'
 import MeetingDateSelect from '../components/MeetingDateSelect.jsx'
 import { defaultAgendaMeeting } from '../lib/agendaDetails.js'
 import { useEffect, useState } from 'react'
@@ -48,22 +49,25 @@ function RoleField({ label, value }) {
 }
 
 export default function MinutesPage() {
+  const invitation=useInvitation()
+  const invitedMeetings=invitation?.meetings
+  const invitedId=invitation?.meetingId
   const [published, setPublished] = useState([])
   const [activeMeetingId, setActiveMeetingId] = useState(null)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    getMeetings().then(async (meetings) => {
-      const submittedByMeetingId = await getAllSubmittedMOMs()
+    ;(invitedMeetings ? Promise.resolve(invitedMeetings) : getMeetings()).then(async (meetings) => {
+      const submittedByMeetingId = await getAllSubmittedMOMs(invitedMeetings?.map((meeting)=>meeting.id))
       const withMom = meetings
-        .filter((m) => !m.cancelled && submittedByMeetingId[m.id])
+        .filter((m) => invitedMeetings || !m.cancelled && submittedByMeetingId[m.id])
         .map((m) => ({ meeting: m, mom: submittedByMeetingId[m.id] }))
         .sort((a, b) => (a.meeting.date || "").localeCompare(b.meeting.date || ""))
       setPublished(withMom)
-      setActiveMeetingId((prev) => prev ?? defaultAgendaMeeting(withMom.map(({ meeting }) => meeting))?.id ?? null)
+      setActiveMeetingId((prev) => prev ?? invitedId ?? defaultAgendaMeeting(withMom.map(({ meeting }) => meeting))?.id ?? null)
       setLoading(false)
     })
-  }, [])
+  }, [invitedMeetings, invitedId])
 
   if (loading) {
     return (
@@ -77,7 +81,7 @@ export default function MinutesPage() {
 
   const active = published.find((p) => p.meeting.id === activeMeetingId)
 
-  if (!active) {
+  if (!active?.mom) {
     return (
       <MemberLayout>
         <div className="mx-auto flex max-w-md flex-col items-center gap-3 px-4 py-20 text-center sm:px-6">
@@ -85,6 +89,7 @@ export default function MinutesPage() {
             <Hourglass size={26} />
           </div>
           <h1 className="text-xl font-bold text-ink">Minutes not published yet</h1>
+          {invitation && <MeetingDateSelect meetings={invitation.meetings} value={invitedId} onChange={invitation.select} />}
           <p className="text-sm text-ink/60">
             The Secretary hasn't submitted the minutes for this meeting yet.
             Check back after the meeting.
@@ -123,7 +128,7 @@ export default function MinutesPage() {
           </p>
         )}
 
-        <MeetingDateSelect meetings={published.map(({ meeting }) => meeting)} value={activeMeetingId} onChange={setActiveMeetingId} />
+        <MeetingDateSelect meetings={published.map(({ meeting }) => meeting)} value={activeMeetingId} onChange={invitation ? invitation.select : setActiveMeetingId} />
 
         <Section icon={MapPin} title="Meeting Details">
           <div className="grid gap-4 sm:grid-cols-2">

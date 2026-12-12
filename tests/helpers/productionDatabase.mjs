@@ -37,7 +37,7 @@ export async function productionDatabase(){
     await db.exec(`create trigger check_appointer before insert on excom_appointments for each row execute function check_appointer_is_verified_president()`)
     for(const file of ['20261211161152_club_configurations_booking_window.sql','20261211163227_club_schedule_timezone_auto_meetings.sql',
       '20261211154305_agenda_meeting_mode.sql','20261212080356_club_default_speaker_count.sql','20261212081628_meeting_speaker_pairs.sql',
-      '20261212083454_club_test_admin_access.sql','20261212085205_club_agenda_defaults.sql','20261212110839_member_saa_numbering_and_speaker_defaults.sql','20261212111153_meeting_speech_projects.sql','20261212111901_meeting_guest_invitations.sql']) {
+      '20261212083454_club_test_admin_access.sql','20261212085205_club_agenda_defaults.sql','20261212110839_member_saa_numbering_and_speaker_defaults.sql','20261212111153_meeting_speech_projects.sql','20261212111901_meeting_guest_invitations.sql','20261212120034_invited_meeting_member_views.sql','20261212120527_agenda_guest_designations.sql']) {
       if (file==='20261212083454_club_test_admin_access.sql') {
         // Production's inspected scheduler uses compact equality formatting.
         await db.exec(`do $$ declare definition text:=pg_get_functiondef('public.ensure_upcoming_club_meetings()'::regprocedure); begin

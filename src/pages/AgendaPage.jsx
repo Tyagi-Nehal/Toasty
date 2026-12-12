@@ -1,3 +1,5 @@
+import { useInvitation } from '../lib/InvitationContext.jsx'
+import MeetingDateSelect from '../components/MeetingDateSelect.jsx'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Clock, User, Megaphone, CalendarClock } from 'lucide-react'
@@ -27,19 +29,21 @@ function InfoField({ label, value }) {
 }
 
 export default function AgendaPage() {
+  const invitation=useInvitation()
+  const invitedMeetings=invitation?.meetings
   const account = getAccount()
   const [meeting, setMeeting] = useState(null)
   const [agenda, setAgenda] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [searchParams] = useSearchParams()
-  const requestedMeetingId = Number(searchParams.get('meeting')) || null
+  const requestedMeetingId = Number(searchParams.get('meeting')) || invitation?.meetingId || null
 
   useEffect(() => {
     let cancelled = false
     setLoading(true)
     setError('')
-    getMeetings().then(async (meetings) => {
+    ;(invitedMeetings ? Promise.resolve(invitedMeetings) : getMeetings()).then(async (meetings) => {
       if (cancelled) return
       // Nearest active (not cancelled) upcoming meeting first; fall back
       // to the most recent one.
@@ -50,7 +54,7 @@ export default function AgendaPage() {
         const loaded = await getAgenda(target.id)
         // Pull in any Role Management / self-select changes that
         // happened since this agenda was last opened.
-        const synced = loaded ? await syncAgendaWithRoleBoard(target.id, loaded) : null
+        const synced = loaded ? await syncAgendaWithRoleBoard(target.id, loaded, {meeting:target,readOnly:Boolean(invitedMeetings)}) : null
         if (!cancelled) setAgenda(synced)
       } else {
         setAgenda(null)
@@ -58,11 +62,12 @@ export default function AgendaPage() {
     }).catch((err) => { if (!cancelled) setError(err.message || 'Could not load the agenda.') })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
-  }, [requestedMeetingId])
+  }, [requestedMeetingId, invitedMeetings])
 
   if (loading) {
     return (
       <MemberLayout>
+      {invitation && <div className="mx-auto max-w-4xl px-4"><MeetingDateSelect meetings={invitation.meetings} value={invitation.meetingId} onChange={invitation.select} /></div>}
         <div className="flex min-h-[50vh] items-center justify-center">
           <p className="text-sm text-ink/50">Loading...</p>
         </div>
@@ -73,6 +78,7 @@ export default function AgendaPage() {
   if (error || !agenda) {
     return (
       <MemberLayout>
+      {invitation && <div className="mx-auto max-w-4xl px-4"><MeetingDateSelect meetings={invitation.meetings} value={invitation.meetingId} onChange={invitation.select} /></div>}
         <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-10">
           <h1 className="text-2xl font-extrabold text-ink sm:text-3xl">Agenda</h1>
           <div className="mt-6 flex flex-col items-center gap-3 rounded-2xl border border-dashed border-accent/40 bg-white p-10 text-center">
@@ -90,6 +96,7 @@ export default function AgendaPage() {
 
   return (
     <MemberLayout>
+      {invitation && <div className="mx-auto max-w-4xl px-4"><MeetingDateSelect meetings={invitation.meetings} value={invitation.meetingId} onChange={invitation.select} /></div>}
       <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-10">
         <h1 className="text-2xl font-extrabold text-ink sm:text-3xl">
           {meeting?.label ? `${meeting.label} — ` : ''}

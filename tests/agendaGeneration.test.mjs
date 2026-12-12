@@ -9,6 +9,7 @@ const memory = new Map()
 globalThis.localStorage = { getItem: (key) => memory.get(key) ?? null, setItem: (key, value) => memory.set(key, value) }
 globalThis.__toastyAgendaFixture = { regularMeetingTime: '17:00', venue: 'Club room' }
 const modules = {
+  './meetingGuests.js': `export async function getMeetingGuestRoleNames(){return globalThis.__toastyAgendaFixture.guestRoleNames??[]}`,
   './supabaseClient.js': `export const supabase = { rpc: async (_name, { p_row }) => ({data: [{...p_row, updated_at: new Date().toISOString()}], error: null}) }`,
   './mockRolesStore.js': `export async function getMeeting(id) { return {id, dateLabel:'Thursday, 17 Dec', roles:{saa:{takenBy:'SAA'}, po:{takenBy:'President'}, tmod:{takenBy:'TMOD'}}} }`,
   './mockNotificationsStore.js': `export function pushNotification() {}`,
@@ -33,7 +34,7 @@ after(async () => {
   else globalThis.localStorage = originalStorage
   delete globalThis.__toastyAgendaFixture
 })
-const { generateAgenda } = await server.ssrLoadModule('/src/lib/mockAgendaStore.js')
+const { generateAgenda, syncAgendaWithRoleBoard } = await server.ssrLoadModule('/src/lib/mockAgendaStore.js')
 
 test('5 PM club meetings generate networking 4:45–5:00 PM and then the SAA segment', async () => {
   const agenda = await generateAgenda(101, null)
@@ -73,4 +74,15 @@ test('club durations drive every generated segment and networking still ends at 
   const overridden = await generateAgenda(105, {overallStartTime:'06:00 PM'})
   assert.equal(overridden.items[0].startTime, '06:00 PM')
   assert.equal(overridden.items[0].endTime, '06:20 PM')
+})
+
+test('Guest and DTM names survive agenda generation and synchronize existing member agendas',async()=>{
+ globalThis.__toastyAgendaFixture.guestRoleNames=[{role_id:'saa',designation:'Guest',name:'Faizaan Temporary'},{role_id:'po',designation:'DTM',name:'Aurobindo'}]
+ const agenda=await generateAgenda(106,null)
+ assert.equal(agenda.items.find((item)=>item.rolePlayer==='SAA').name,'Guest Faizaan Temporary')
+ assert.equal(agenda.items.find((item)=>item.rolePlayer==='PO').name,'DTM Aurobindo')
+ const stale={...agenda,items:agenda.items.map((item)=>item.rolePlayer==='SAA'?{...item,name:'TM Faizaan T.'}:item)}
+ const synced=await syncAgendaWithRoleBoard(106,stale,{readOnly:true})
+ assert.equal(synced.items.find((item)=>item.rolePlayer==='SAA').name,'Guest Faizaan Temporary')
+ delete globalThis.__toastyAgendaFixture.guestRoleNames
 })

@@ -26,6 +26,10 @@ begin
     (invited,cid,'saa','auto','Confirmed invitee',actor),(invited,cid,'speaker-1','auto','Confirmed invitee',actor),
     (hidden,cid,'saa','open',null,null),(foreign_meeting,other_cid,'saa','open',null,null);
   insert into public.agendas(meeting_id,club_id) values(invited,cid),(hidden,cid),(foreign_meeting,other_cid);
+  insert into public.moms(meeting_id,club_id,content) values(invited,cid,'{}'),(hidden,cid,'{}');
+  insert into public.attendance(meeting_id,club_id,member_name,member_email,present)
+    values(invited,cid,'Fixture','fixture@example.invalid',true),(hidden,cid,'Fixture','fixture@example.invalid',true);
+  insert into public.meeting_photos(meeting_id,club_id,photos) values(invited,cid,'[]'),(hidden,cid,'[]');
   insert into public.meeting_guests(meeting_id,club_id,designation,name,email) values(invited,cid,'TM','Confirmed invitee',actor);
   perform set_config('request.jwt.claims',jsonb_build_object('sub',actor_id,'email',actor,'role','authenticated')::text,true);
   set local role authenticated;
@@ -34,6 +38,15 @@ begin
   if (select count(*) from public.agendas where meeting_id in(invited,hidden,foreign_meeting))<>1 then raise exception 'FAIL: agenda RLS'; end if;
   if exists(select 1 from public.meeting_role_assignments where meeting_id in(hidden,foreign_meeting)) then raise exception 'FAIL: role board RLS'; end if;
   if exists(select 1 from public.club_configurations where club_id in(cid,other_cid)) then raise exception 'FAIL: club-wide configuration leak'; end if;
+  if (select count(*) from public.moms where club_id=cid)<>1 or (select count(*) from public.attendance where club_id=cid)<>1
+    or (select count(*) from public.meeting_photos where club_id=cid)<>1 then raise exception 'FAIL: invited member tab RLS'; end if;
+  update public.moms set content='{}' where club_id=cid; get diagnostics n=row_count;
+  if n<>0 then raise exception 'FAIL: guest minutes write'; end if;
+  update public.attendance set present=false where club_id=cid; get diagnostics n=row_count;
+  if n<>0 then raise exception 'FAIL: guest attendance write'; end if;
+  update public.meeting_photos set photos='[]' where club_id=cid; get diagnostics n=row_count;
+  if n<>0 then raise exception 'FAIL: guest photos write'; end if;
+  if not exists(select 1 from public.get_meeting_guest_role_names(invited) where designation='TM' and name='Confirmed invitee') then raise exception 'FAIL: guest agenda name mapping'; end if;
   update public.meeting_role_assignments set taken_by_email=actor where meeting_id=invited;
   get diagnostics n=row_count;
   if n<>0 then raise exception 'FAIL: guest role assignment write'; end if;

@@ -370,7 +370,7 @@ export async function getInvitedMeetings() {
     supabase.from('meeting_role_assignments').select('*').in('meeting_id',ids),
   ])
   if (meetingResult.error || roleResult.error) throw meetingResult.error || roleResult.error
-  return buildMeetingViews(meetingResult.data, roleResult.data, getAccount())
+  return buildMeetingViews(meetingResult.data, roleResult.data, getAccount()).map((meeting)=>({...meeting,clubName:invitations.find((invitation)=>invitation.meeting_id===meeting.id)?.club_name}))
 }
 
 export async function getMeeting(meetingId) {

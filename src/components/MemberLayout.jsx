@@ -1,3 +1,5 @@
+import { useAuth } from '../lib/AuthContext.jsx'
+import { useInvitation } from '../lib/InvitationContext.jsx'
 import { useState } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import {
@@ -17,7 +19,6 @@ import {
 import Logo from './Logo.jsx'
 import Avatar from './Avatar.jsx'
 import { getAccount, hasExcomRole, getDisplayRole, switchActiveClub } from '../lib/mockAuth.js'
-import { supabase } from '../lib/supabaseClient.js'
 import { getNotifications, markAllRead } from '../lib/mockNotificationsStore.js'
 import { notificationIcons, defaultNotificationIcon } from './notificationMeta.js'
 
@@ -115,6 +116,9 @@ function ClubSwitcher({ account }) {
 }
 
 export default function MemberLayout({ children, guestMeeting = null }) {
+  const {signOut}=useAuth()
+  const invitation=useInvitation()
+  guestMeeting=invitation?.meetingId ?? guestMeeting
   const [menuOpen, setMenuOpen] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
   const [notifications, setNotifications] = useState(() => guestMeeting ? [] : getNotifications())
@@ -128,9 +132,9 @@ export default function MemberLayout({ children, guestMeeting = null }) {
   // members would land on the first club's page instead of their own.
   // Falls back to '/' (the generic "find your club" landing page) while
   // still loading or for an account with no club on file yet.
-  const clubHomeLink = account?.clubId ? `/club/${account.clubId}` : '/'
+  const clubHomeLink = guestMeeting ? '/invitations' : account?.clubId ? `/club/${account.clubId}` : '/'
   const isExcomMember = (account?.excomRoles?.length ?? 0) > 0
-  const navLinks = guestMeeting ? [{ to: '/', label: 'Invitations', icon: CalendarDays }, { to: `/invited-meetings/${guestMeeting}`, label: 'Roles', icon: ClipboardList }] : [
+  const navLinks = invitation ? baseNavLinks.map((link)=>({...link,to:invitation.path(invitation.meetingId,link.to === '/attendance-log' ? 'attendance' : link.to === '/dashboard' ? 'dashboard' : link.to.slice(1))})) : guestMeeting ? [{ to:'/invitations',label:'Invitations',icon:CalendarDays },{to:`/invited-meetings/${guestMeeting}/roles`,label:'Roles',icon:ClipboardList}] : [
     ...baseNavLinks,
     ...(isExcomMember
       ? [{ to: '/excom-dashboard', label: 'ExCom', icon: LayoutGrid }]
@@ -139,7 +143,7 @@ export default function MemberLayout({ children, guestMeeting = null }) {
   ]
 
   async function handleLogout() {
-    await supabase.auth.signOut()
+    await signOut()
     navigate('/')
   }
 
@@ -159,7 +163,7 @@ export default function MemberLayout({ children, guestMeeting = null }) {
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex min-w-0 flex-wrap items-center gap-3">
             <Logo to={clubHomeLink} />
-            {account?.presidentClubs?.length > 1 && <ClubSwitcher account={account} />}
+            {!guestMeeting && account?.presidentClubs?.length > 1 && <ClubSwitcher account={account} />}
           </div>
 
           <div className="relative ml-auto flex shrink-0 items-center gap-3">
@@ -232,7 +236,7 @@ export default function MemberLayout({ children, guestMeeting = null }) {
                       )}
                     </div>
                     <Link
-                      to="/dashboard#notifications"
+                      to={invitation ? invitation.path(invitation.meetingId,'dashboard')+'#notifications' : '/dashboard#notifications'}
                       onClick={() => setNotifOpen(false)}
                       className="mt-1 block rounded-lg px-2.5 py-2 text-center text-xs font-semibold text-primary hover:bg-cream"
                     >
@@ -271,7 +275,8 @@ export default function MemberLayout({ children, guestMeeting = null }) {
                     onClick={() => setMenuOpen(false)}
                   />
                   <div className="absolute right-0 z-20 mt-2 w-48 rounded-xl border border-accent/30 bg-white p-1.5 shadow-lg">
-                    <Link
+                    <Link to="/invitations" onClick={()=>setMenuOpen(false)} className="block rounded-lg px-3 py-2 text-sm text-ink hover:bg-cream">My invitations</Link>
+                    {!guestMeeting && <><Link
                       to="/profile"
                       onClick={() => setMenuOpen(false)}
                       className="block rounded-lg px-3 py-2 text-sm text-ink hover:bg-cream"
@@ -284,7 +289,7 @@ export default function MemberLayout({ children, guestMeeting = null }) {
                       className="block rounded-lg px-3 py-2 text-sm text-ink hover:bg-cream"
                     >
                       Feedback
-                    </Link>
+                    </Link></>}
                     <button
                       type="button"
                       onClick={handleLogout}

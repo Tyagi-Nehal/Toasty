@@ -1,3 +1,5 @@
+import { useInvitation } from '../lib/InvitationContext.jsx'
+import MeetingDateSelect from '../components/MeetingDateSelect.jsx'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import {
@@ -44,6 +46,8 @@ function timeAgo(isoString) {
 }
 
 export default function MemberDashboard() {
+  const invitation=useInvitation()
+  const invitedMeetings=invitation?.meetings
   const account = getAccount()
   const firstName = account?.name?.split(' ')[0] ?? 'there'
   const location = useLocation()
@@ -53,14 +57,14 @@ export default function MemberDashboard() {
   const [meetings, setMeetings] = useState([])
   const [loadingMeeting, setLoadingMeeting] = useState(true)
   const [declineTarget, setDeclineTarget] = useState(null)
-  const [notifications, setNotifications] = useState(() => getNotifications())
+  const [notifications, setNotifications] = useState(() => invitation ? invitation.meetings.map((meeting)=>({id:meeting.id,type:'role_assigned',message:`You are invited to ${meeting.label} · ${meeting.dateLabel}.`,link:invitation.path(meeting.id,'dashboard'),time:new Date().toISOString(),read:true})) : getNotifications())
   const [membership, setMembership] = useState(null)
   const [points, setPoints] = useState(0)
   const [configurations, setConfigurations] = useState(null)
   const [meetingError, setMeetingError] = useState('')
 
   const refresh = useCallback(() => {
-    return Promise.all([getMeetings(), getClubConfigurations(clubId)]).then(([fetched, settings]) => {
+    return Promise.all(invitedMeetings ? [Promise.resolve(invitedMeetings), Promise.resolve(null)] : [getMeetings(), getClubConfigurations(clubId)]).then(([fetched, settings]) => {
       setMeetings(fetched)
       setConfigurations(settings)
       setMeetingError('')
@@ -68,17 +72,17 @@ export default function MemberDashboard() {
       setConfigurations(null)
       setMeetingError(err.message || 'Could not load upcoming meetings.')
     }).finally(() => setLoadingMeeting(false))
-  }, [clubId])
+  }, [clubId, invitedMeetings])
 
   useEffect(() => {
     refresh()
     window.addEventListener('focus', refresh)
-    if (email) {
+    if (email && !invitedMeetings) {
       getRosterStatusForEmail(email).then(setMembership)
       getMemberMonthlyPoints(email).then(setPoints)
     }
     return () => window.removeEventListener('focus', refresh)
-  }, [refresh, email])
+  }, [refresh, email, invitedMeetings])
 
   useEffect(() => {
     if (location.hash === '#notifications') {
@@ -91,7 +95,7 @@ export default function MemberDashboard() {
     setNotifications(getNotifications())
   }
 
-  const upcomingMeetings = getUpcomingBookingMeetings(meetings, configurations?.bookingMeetingCount ?? 0, new Date(), configurations?.timezone)
+  const upcomingMeetings = invitation ? meetings.filter((meeting)=>meeting.id===invitation.meetingId) : getUpcomingBookingMeetings(meetings, configurations?.bookingMeetingCount ?? 0, new Date(), configurations?.timezone)
 
   async function handleAccept(meetingId, roleId) {
     try {
@@ -142,13 +146,14 @@ export default function MemberDashboard() {
           </p>
         )}
 
-        <MonthlyWinnersBanner />
+        {invitation && <MeetingDateSelect meetings={invitation.meetings} value={invitation.meetingId} onChange={invitation.select} />}
+        {!invitation && <MonthlyWinnersBanner />}
 
         <div className="mt-8 grid gap-6 lg:grid-cols-3">
           {/* Main column */}
           <div className="space-y-6 lg:col-span-2">
             {/* Points card */}
-            <div className="rounded-3xl border border-accent/30 bg-white p-6">
+            {!invitation && <div className="rounded-3xl border border-accent/30 bg-white p-6">
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm text-ink/60">My points this month</p>
@@ -166,10 +171,10 @@ export default function MemberDashboard() {
                   ? 'Includes a deduction for a declined role this month.'
                   : 'No point activity yet this month.'}
               </p>
-            </div>
+            </div>}
 
             <section className="rounded-3xl border border-accent/30 bg-white p-6">
-              <h2 className="flex items-center gap-2 text-sm font-semibold text-primary"><CalendarDays size={16} />Upcoming Meetings</h2>
+              <h2 className="flex items-center gap-2 text-sm font-semibold text-primary"><CalendarDays size={16} />{invitation ? 'Meeting' : 'Upcoming Meetings'}</h2>
               {configurations && <p className="mt-2 text-xs text-ink/50">Booking window: next {configurations.bookingMeetingCount} scheduled meetings.</p>}
               {loadingMeeting ? <p className="mt-3 text-sm text-ink/50">Loading…</p>
                 : meetingError ? <div className="mt-3 text-sm text-red-700"><p role="alert">{meetingError}</p><button type="button" onClick={refresh} className="mt-2 font-semibold text-primary">Try again</button></div>

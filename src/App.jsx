@@ -1,3 +1,4 @@
+import InvitationsPage from './pages/InvitationsPage.jsx'
 import InvitedMeetingPage from './pages/InvitedMeetingPage.jsx'
 import PathwayProgressPage from './pages/PathwayProgressPage.jsx'
 import { Routes, Route, useLocation } from 'react-router-dom'
@@ -51,6 +52,8 @@ function App() {
     <div style={{ '--back-navigation-height': pathname === '/' ? '0px' : '61px' }}>
     <PageBackNavigation />
     <Routes>
+      <Route path="/invitations" element={<InvitationsPage />} />
+      <Route path="/invited-meetings/:meetingId/:view" element={<InvitedMeetingPage />} />
       <Route path="/invited-meetings/:meetingId" element={<InvitedMeetingPage />} />
       <Route path="/pathways" element={<RequireApprovedAccount><PathwaysPage /></RequireApprovedAccount>} />
       <Route path="/manage-pathways" element={<RequireExcomRole role="VPE"><PathwaysPage manage /></RequireExcomRole>} />

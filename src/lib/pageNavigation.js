@@ -11,7 +11,8 @@ export function pageFallback(pathname, account) {
   const approved = account?.status === 'approved'
   const clubHome = account?.clubId ? { to: `/club/${account.clubId}`, label: 'club home' } : null
   if (pathname === '/club-configurations/agenda-defaults' && approved) return { to: '/club-configurations', label: 'Club Configurations' }
-  if (pathname.startsWith('/invited-meetings/')) return { to:'/', label:'home' }
+  if (pathname.startsWith('/invited-meetings/')) return { to:'/invitations', label:'My invitations' }
+  if (pathname==='/invitations') return {to:'/',label:'home'}
   if (pathname === '/register-president') return { to: '/register-club', label: 'club registration' }
   if (['/register-club', '/founder-login', '/club-review'].includes(pathname)) {
     return { to: '/', label: 'home' }

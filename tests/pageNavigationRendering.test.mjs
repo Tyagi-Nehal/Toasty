@@ -43,7 +43,7 @@ after(async () => {
 const { default: App } = await server.ssrLoadModule('/src/App.jsx')
 const source = await readFile(new URL('../src/App.jsx', import.meta.url), 'utf8')
 const paths = [...source.matchAll(/<Route\s+path="([^"]+)"/g)].map((match) => match[1]
-  .replace(':meetingId', '123').replace(':clubId', 'test-club').replace(':token', '00000000-0000-4000-8000-000000000001').replace('*', '/unknown-page'))
+  .replace(':view','roles').replace(':meetingId', '123').replace(':clubId', 'test-club').replace(':token', '00000000-0000-4000-8000-000000000001').replace('*', '/unknown-page'))
 const roles = ['Visitor','Pending member','Member','President','VPE','Ass. VPE','VPM','Ass. VPM',
   'VPPR','Ass. VPPR','Secretary','Ass. Secretary','Treasurer','Ass. Treasurer','SAA','TMOD','Grammarian','Founder','Admin','Invited guest']
 
@@ -64,7 +64,7 @@ for (const role of roles) {
       const html = renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: [path] }, createElement(App)))
       if (path === '/') continue
       assert.match(html, /aria-label="Back navigation"/, `${role}: ${path}`)
-      assert.match(html, /Back to (home|dashboard|club home|club registration|ExCom dashboard|Club Configurations)/, `${role}: ${path}`)
+      assert.match(html, /Back to (home|dashboard|club home|club registration|ExCom dashboard|Club Configurations|My invitations)/, `${role}: ${path}`)
     }
   })
 }

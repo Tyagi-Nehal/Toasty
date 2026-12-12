@@ -279,17 +279,27 @@ their path without being enrolled into the host club.
 
 Each meeting's guest list sits above the notification log in Role Management.
 The VPE records designation, name and normalized email; assignment and agenda
-name selectors include that meeting's guests. Invitations appear on the signed-in
-landing page and open the shared Roles interface. **Guests view roles; the VPE
+name selectors include that meeting's guests. Invitations open from **My invitations** on a separate page, grouped once per
+club. Selecting a club shows its past/future invited meetings on the right.
+A meeting opens the existing member dashboard and navigation; every meeting
+selector is restricted to that club’s invitations. The home page retains its
+original content. Public home/club headers include Sign out, and signed-in users
+see My dashboard or My invitations instead of the club hero Login prompt. **Guests view roles; the VPE
 assigns them.** Assigned guests can contribute their SAA/TMOD/Grammarian or speech
 fields, but cannot self-book, override assignments, or edit the full agenda.
 Invitations never alter `current_club_id()` or manufacture membership. RLS adds
-meeting-specific reads to meetings, role boards and agendas; other meetings,
+meeting-specific reads to meetings, role boards, agendas, minutes, attendance
+and photo metadata; other meetings,
 private club data and other guests' emails remain inaccessible. The private
 invitation helper checks the current confirmed Auth identity and revocation flag.
 `supabase/tests/meeting-guest-access.sql` passed against production with rolled-back
 fixtures: direct allowed/denied reads and writes, revocation, sequential numbering,
-and nine speaker/evaluator pairs. No fixture data was retained.
+and nine speaker/evaluator pairs. No fixture data was retained. The follow-up member-view policies were tested
+live for allowed reads, denied guest writes, hidden meetings, and revocation.
+Agenda generation and role-board synchronization use a scoped display-only RPC
+for active assigned guests, preserving Guest/DTM designations and full guest
+names. Existing automatic rows are corrected on refresh; deliberate VPE name
+overrides remain intact. The reported evaluator now displays “Guest Faizaan Temporary”.
 
 ## Development commands
 

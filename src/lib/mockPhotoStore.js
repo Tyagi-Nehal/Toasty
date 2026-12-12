@@ -417,11 +417,11 @@ export async function addMeetingCertificate(meeting, { certificateId, category, 
 // least a poster, a photo, or a certificate uploaded, latest meeting
 // date first (not upload/edit time — a meeting edited more recently
 // shouldn't jump ahead of a chronologically later one).
-export async function getAllMeetingPhotos(meetings) {
-  const { data, error } = await supabase
-    .from('meeting_photos')
-    .select('*')
-    .eq('club_id', getAccount()?.clubId)
+export async function getAllMeetingPhotos(meetings, invitedOnly = false) {
+  if(invitedOnly && !meetings.length)return []
+  let query=supabase.from('meeting_photos').select('*')
+  query=invitedOnly ? query.in('meeting_id',meetings.map((meeting)=>meeting.id)) : query.eq('club_id',getAccount()?.clubId)
+  const {data,error}=await query
   if (error) console.error('[mockPhotoStore] getAllMeetingPhotos failed:', error.message)
   const rows = data ?? []
   return rows

@@ -1,9 +1,11 @@
+import { useInvitation } from '../lib/InvitationContext.jsx'
 import { Link } from 'react-router-dom'
 import { Check, CheckCircle2, X } from 'lucide-react'
 import RoleAgendaDetails from './RoleAgendaDetails.jsx'
 import { getMeetingRoleEntries, VPE_ONLY_ROLE_IDS } from '../lib/mockRolesStore.js'
 
 export default function UpcomingMeetingCard({ meeting, membership, onAccept, onDecline }) {
+  const invitation=useInvitation()
   const myRoles = getMeetingRoleEntries(meeting.roles).filter((role) => meeting.myRoleIds?.includes(role.id))
   const inactive = membership?.isActive !== true
   return (
@@ -18,11 +20,11 @@ export default function UpcomingMeetingCard({ meeting, membership, onAccept, onD
       {myRoles.length === 0 ? (
         <div className="mt-4 rounded-xl bg-cream p-4">
           <p className="text-sm text-ink/60">
-            {meeting.finalized ? 'Roles are finalized. Contact the VPE for changes.'
+            {invitation ? 'The VPE assigns guest roles for this meeting.' : meeting.finalized ? 'Roles are finalized. Contact the VPE for changes.'
               : inactive ? 'View the available roles. Active membership is required to book.'
                 : 'Choose a role for this meeting.'}
           </p>
-          <Link to={`/roles?meeting=${meeting.id}`} className="mt-3 inline-block rounded-full bg-primary px-4 py-2 text-sm font-semibold text-cream">
+          <Link to={invitation ? invitation.path(meeting.id,'roles') : `/roles?meeting=${meeting.id}`} className="mt-3 inline-block rounded-full bg-primary px-4 py-2 text-sm font-semibold text-cream">
             {meeting.finalized || inactive ? 'View roles' : 'Book a slot'}
           </Link>
         </div>
@@ -30,7 +32,7 @@ export default function UpcomingMeetingCard({ meeting, membership, onAccept, onD
         <div className="mt-4 space-y-3">
           {myRoles.map((role) => {
             const entry = meeting.roles[role.id]
-            const vpeOnly = VPE_ONLY_ROLE_IDS.includes(role.id)
+            const vpeOnly = Boolean(invitation) || VPE_ONLY_ROLE_IDS.includes(role.id)
             return (
               <div key={role.id} className="rounded-xl bg-cream p-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -60,7 +62,7 @@ export default function UpcomingMeetingCard({ meeting, membership, onAccept, onD
           })}
         </div>
       )}
-      <Link to={`/agenda?meeting=${meeting.id}`} className="mt-4 inline-block text-sm font-semibold text-primary">View agenda →</Link>
+      <Link to={invitation ? invitation.path(meeting.id,'agenda') : `/agenda?meeting=${meeting.id}`} className="mt-4 inline-block text-sm font-semibold text-primary">View agenda →</Link>
     </article>
   )
 }

@@ -1,3 +1,5 @@
+import { useInvitation } from '../lib/InvitationContext.jsx'
+import { getInvitedAttendance } from '../lib/meetingGuests.js'
 import MeetingDateSelect from '../components/MeetingDateSelect.jsx'
 import { defaultAgendaMeeting } from '../lib/agendaDetails.js'
 import { useEffect, useState } from 'react'
@@ -9,6 +11,9 @@ import {
 } from '../lib/mockAttendanceStore.js'
 
 export default function AttendanceLogPage() {
+  const invitation=useInvitation()
+  const invitedMeetings=invitation?.meetings
+  const invitedId=invitation?.meetingId
   const [meetings, setMeetings] = useState([])
   const [activeMeetingId, setActiveMeetingId] = useState(null)
   const [roster, setRoster] = useState(null)
@@ -17,18 +22,18 @@ export default function AttendanceLogPage() {
   const [loadError, setLoadError] = useState(null)
 
   useEffect(() => {
-    getRecentMeetingsForAttendance(500).then((fetched) => {
+    (invitedMeetings ? Promise.resolve(invitedMeetings) : getRecentMeetingsForAttendance(500)).then((fetched) => {
       setMeetings(fetched)
-      setActiveMeetingId((prev) => prev ?? defaultAgendaMeeting(fetched)?.id ?? null)
+      setActiveMeetingId((prev) => prev ?? invitedId ?? defaultAgendaMeeting(fetched)?.id ?? null)
     })
-  }, [])
+  }, [invitedMeetings, invitedId])
 
   useEffect(() => {
     if (!activeMeetingId) return
     let cancelled = false
     setLoading(true)
     setLoadError(null)
-    getAttendanceForMeeting(activeMeetingId).then(({ roster: fetched, alreadySubmitted }) => {
+    ;(invitedMeetings ? getInvitedAttendance(activeMeetingId) : getAttendanceForMeeting(activeMeetingId)).then(({ roster: fetched, alreadySubmitted }) => {
       if (cancelled) return
       setRoster(alreadySubmitted ? fetched : null)
       setRecorded(alreadySubmitted)
@@ -42,7 +47,7 @@ export default function AttendanceLogPage() {
       setLoading(false)
     })
     return () => { cancelled = true }
-  }, [activeMeetingId])
+  }, [activeMeetingId, invitedMeetings])
 
   const activeMeeting = meetings.find((m) => m.id === activeMeetingId)
   const presentCount = roster?.filter((m) => m.present).length ?? 0
@@ -76,7 +81,7 @@ export default function AttendanceLogPage() {
         </p>
 
         {/* Meeting picker */}
-        <MeetingDateSelect meetings={meetings} value={activeMeetingId} onChange={setActiveMeetingId} />
+        <MeetingDateSelect meetings={meetings} value={activeMeetingId} onChange={invitation ? invitation.select : setActiveMeetingId} />
 
         {loadError && <p role="alert" className="mt-6 text-sm text-red-700">{loadError}</p>}
         {!loading && !loadError && activeMeeting && (

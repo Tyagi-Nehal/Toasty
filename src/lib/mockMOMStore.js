@@ -20,8 +20,11 @@ export async function getSubmittedMOM(meetingId) {
   return data ? { ...data.content, submittedAt: data.submitted_at } : null
 }
 
-export async function getAllSubmittedMOMs() {
-  const { data, error } = await supabase.from('moms').select('*').eq('club_id', getAccount()?.clubId)
+export async function getAllSubmittedMOMs(meetingIds = null) {
+  if (meetingIds && !meetingIds.length) return {}
+  let query = supabase.from('moms').select('*')
+  query = meetingIds ? query.in('meeting_id',meetingIds) : query.eq('club_id',getAccount()?.clubId)
+  const { data, error } = await query
   if (error) console.error('[mockMOMStore] getAllSubmittedMOMs failed:', error.message)
   return (data ?? []).reduce((acc, row) => {
     acc[row.meeting_id] = { ...row.content, submittedAt: row.submitted_at }

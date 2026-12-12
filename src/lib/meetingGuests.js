@@ -25,6 +25,16 @@ export async function revokeMeetingGuest(id) {
 }
 export function roleAssignees(members, guests) {
   const choices = new Map((members ?? []).map((member) => [member.email.toLowerCase(), member]))
-  for (const guest of guests ?? []) if (!choices.has(guest.email.toLowerCase())) choices.set(guest.email.toLowerCase(), guest)
+  for (const guest of guests ?? []) choices.set(guest.email.toLowerCase(), { ...choices.get(guest.email.toLowerCase()), ...guest, isGuest:true })
   return [...choices.values()].sort((a, b) => a.name.localeCompare(b.name))
+}
+export async function getInvitedAttendance(meetingId) {
+  const {data,error}=await supabase.from('attendance').select('member_email,member_name,present').eq('meeting_id',meetingId)
+  if(error)throw error
+  return {roster:(data??[]).map((row)=>({email:row.member_email,name:row.member_name,present:row.present})),alreadySubmitted:Boolean(data?.length)}
+}
+export async function getMeetingGuestRoleNames(meetingId) {
+  const {data,error}=await supabase.rpc('get_meeting_guest_role_names',{p_meeting_id:meetingId})
+  if(error)throw error
+  return data??[]
 }

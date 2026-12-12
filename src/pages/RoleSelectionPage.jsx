@@ -1,3 +1,4 @@
+import { useInvitation } from '../lib/InvitationContext.jsx'
 import InvitedMeetingAgenda from '../components/InvitedMeetingAgenda.jsx'
 import MeetingSpeechDetails from '../components/MeetingSpeechDetails.jsx'
 import { useCallback, useEffect, useState } from 'react'
@@ -61,6 +62,8 @@ function StatusBadge({ role, roleId, isMine }) {
 }
 
 export default function RoleSelectionPage({ invitedMeetingId = null }) {
+  const invitation=useInvitation()
+  const invitedClubId=invitation?.clubId
   const invitedView = invitedMeetingId !== null
   const [meetings, setMeetings] = useState([])
   const [activeMeetingId, setActiveMeetingId] = useState(null)
@@ -74,6 +77,7 @@ export default function RoleSelectionPage({ invitedMeetingId = null }) {
 
   const refresh = useCallback(() => {
     return Promise.all(invitedView ? [getInvitedMeetings(), Promise.resolve({bookingMeetingCount:0})] : [getMeetings(), getClubConfigurations()]).then(([fetched, settings]) => {
+      if(invitedClubId)fetched=fetched.filter((meeting)=>meeting.clubId===invitedClubId)
       if (invitedView && !fetched.some((meeting)=>meeting.id===requestedMeetingId)) throw new Error('This invitation is unavailable or has been revoked.')
       setMeetings(fetched)
       setConfigurations(settings)
@@ -87,7 +91,7 @@ export default function RoleSelectionPage({ invitedMeetingId = null }) {
       setConfigurations(null)
       setConfigurationError(err.message || 'Could not load meetings. Please try again.')
     }).finally(() => setLoading(false))
-  }, [requestedMeetingId, invitedView])
+  }, [requestedMeetingId, invitedView, invitedClubId])
 
   useEffect(() => {
     refresh()
@@ -161,6 +165,7 @@ export default function RoleSelectionPage({ invitedMeetingId = null }) {
             id="member-role-meeting-date"
             value={activeMeetingId}
             onChange={(event) => {
+              if(invitation){invitation.select(Number(event.target.value));return}
               setActiveMeetingId(Number(event.target.value))
               setDeclineTarget(null)
             }}
@@ -177,7 +182,7 @@ export default function RoleSelectionPage({ invitedMeetingId = null }) {
           </select>
         </div>
 
-        {invitedView && !activeMeeting.cancelled && <InvitedMeetingAgenda key={activeMeeting.id} meetingId={activeMeeting.id} />}
+        {invitedView && !activeMeeting.cancelled && <InvitedMeetingAgenda key={activeMeeting.id} meetingId={activeMeeting.id} meeting={activeMeeting} />}
 
         {activeMeeting.cancelled && (
           <div className="mt-6">

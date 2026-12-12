@@ -1,3 +1,4 @@
+import { signOutAccount } from './sessionActions.js'
 import { createContext, useContext, useEffect, useState } from 'react'
 import { supabase } from './supabaseClient.js'
 import { getAccount, syncAccountFromSupabaseUser, clearAccount } from './mockAuth.js'
@@ -12,6 +13,7 @@ export function AuthProvider({ children }) {
 
     supabase.auth.getSession().then(async ({ data: { session } }) => {
       if (session) await syncAccountFromSupabaseUser(session.user)
+      else clearAccount()
       if (!cancelled) setState({ account: getAccount(), loading: false })
     })
 
@@ -33,7 +35,11 @@ export function AuthProvider({ children }) {
     }
   }, [])
 
-  return <AuthContext.Provider value={state}>{children}</AuthContext.Provider>
+  async function signOut() {
+    await signOutAccount()
+    setState({ account:null, loading:false })
+  }
+  return <AuthContext.Provider value={{ ...state, signOut }}>{children}</AuthContext.Provider>
 }
 
 export function useAuth() {
