@@ -63,7 +63,7 @@ export default function SignUpPage() {
             Create your Toasty account
           </h1>
           <p className="mt-1.5 text-sm text-ink/60">
-            Enter your name, then continue with your college Google account
+            Enter your name, then continue with your Google account
             to verify it's really you and join your club on Toasty.
           </p>
 
