@@ -45,7 +45,7 @@ export default function MeetingSpeechDetails({ meeting, roleId, invitedView = fa
         </select></label>
         <label className="text-sm">Level<input type="number" min="1" max="5" step="1" required className={input} value={form.level} onChange={(event) => setForm({ ...form, level: event.target.value })} /></label>
         <div>
-          <label className="text-sm">Project number
+          <label className="block text-sm">Project number
             <input type="number" min="1" max="2147483647" step="any" required className={input} aria-describedby={projectHintId} value={form.projectNumber} onChange={(event) => setForm({ ...form, projectNumber: event.target.value })} />
           </label>
           <p id={projectHintId} className="mt-1 text-xs text-ink/70">For a project with multiple parts, enter 4.1 for Project 4 Part 1 or 4.2 for Part 2.</p>
