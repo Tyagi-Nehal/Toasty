@@ -66,6 +66,11 @@ export default function SignUpPage() {
             Enter your name, then continue with your Google account
             to verify it's really you and join your club on Toasty.
           </p>
+          <p className="mt-3 text-sm text-ink/60">
+            Toasty accounts are for paid Toastmasters members only, including
+            existing members and newly joined members who have paid their
+            membership dues.
+          </p>
 
           <div className="mt-5 space-y-4">
             <div>
