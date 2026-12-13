@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { getAccount } from '../lib/mockAuth.js'
 import { PATH_GROUPS, getPathways } from '../lib/pathwaysStore.js'
 import { getMeetingSpeeches, saveMeetingSpeech, saveGuestMeetingSpeech } from '../lib/meetingSpeeches.js'
 
 export default function MeetingSpeechDetails({ meeting, roleId, invitedView = false }) {
+  const projectHintId = useId()
   const speaker = /^speaker-\d+$/.test(roleId)
   const evaluator = /^evaluator-\d+$/.test(roleId)
   const [paths, setPaths] = useState([])
@@ -43,7 +44,12 @@ export default function MeetingSpeechDetails({ meeting, roleId, invitedView = fa
           {paths.map((path) => <option key={path.id} value={path.id}>{path.path_name}</option>)}
         </select></label>
         <label className="text-sm">Level<input type="number" min="1" max="5" step="1" required className={input} value={form.level} onChange={(event) => setForm({ ...form, level: event.target.value })} /></label>
-        <label className="text-sm">Project number<input type="number" min="1" step="1" required className={input} value={form.projectNumber} onChange={(event) => setForm({ ...form, projectNumber: event.target.value })} /></label>
+        <div>
+          <label className="text-sm">Project number
+            <input type="number" min="1" max="2147483647" step="any" required className={input} aria-describedby={projectHintId} value={form.projectNumber} onChange={(event) => setForm({ ...form, projectNumber: event.target.value })} />
+          </label>
+          <p id={projectHintId} className="mt-1 text-xs text-ink/70">For a project with multiple parts, enter 4.1 for Project 4 Part 1 or 4.2 for Part 2.</p>
+        </div>
       </fieldset>
       <button disabled={saving} className="mt-3 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-cream disabled:opacity-50">{saving ? 'Saving…' : 'Save speech details'}</button>
     </form> : <p className="mt-2 text-sm text-ink/60">Ask the VPE to add your selected pathway before choosing a project.</p> : <p className="mt-2 text-sm text-ink/70">

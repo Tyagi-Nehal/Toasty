@@ -30,7 +30,7 @@ test('introductions and speech titles follow the exact host matrix, preserve pri
   }
   await identity('speaker-1')
   await db.query("select save_meeting_speech_title($1,'speaker-1','A better tomorrow')",[mid])
-  await db.query("select save_meeting_speech($1,'speaker-1',$2,2,3)",[mid,path])
+  await db.query("select save_meeting_speech($1,'speaker-1',$2,2,4.1)",[mid,path])
   const expected={saa:['po'],po:['tmod'],tmod:['evaluator-1','ge','speaker-1','ttm'],ge:['ah-counter','grammarian','listener','timer'],'evaluator-1':['speaker-1'],'speaker-1':['speaker-1'],unrelated:[]}
   for(const [actor,targets] of Object.entries(expected)){
    await identity(actor)
@@ -42,7 +42,7 @@ test('introductions and speech titles follow the exact host matrix, preserve pri
     if(row.role_id==='speaker-1'){
      assert.equal(row.speech_title,'A better tomorrow')
      assert.equal(row.path_name,actor==='tmod'?null:'Dynamic Leadership')
-     assert.equal(row.project_number,actor==='tmod'?null:3)
+     assert.equal(row.project_number === null ? null : Number(row.project_number),actor==='tmod'?null:4.1)
     }
    }
    assert.equal((await db.query('select * from get_meeting_role_briefing($1)',[foreign])).rows.length,0)
