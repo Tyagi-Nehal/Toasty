@@ -175,7 +175,7 @@ function formatCutoffLabel(cutoff) {
   })
 }
 
-// Builds the { roleId: { status, takenBy, acceptedAt } } shape every page
+// Builds the { roleId: { status, takenBy } } shape every page
 // expects — one entry per real meeting_role_assignments row, no more.
 // Used to always synthesize every roleCatalog entry as 'open' regardless
 // of whether a row backed it, which both hid a real bug (a role with no
@@ -191,7 +191,6 @@ function buildRolesObject(assignments) {
       status: a.status,
       ...(a.taken_by_name ? { takenBy: a.taken_by_name } : {}),
       ...(a.taken_by_email ? { takenByEmail: a.taken_by_email } : {}),
-      ...(a.accepted_at ? { acceptedAt: a.accepted_at } : {}),
       ...(a.is_override ? { isOverride: true } : {}),
     }
   }
@@ -205,7 +204,7 @@ function buildRolesObject(assignments) {
 // false-match here, a known limitation for a small pilot, not bulletproof.
 // Returns every matching role, not just the first — a shortage of role
 // players can mean the VPE genuinely gives one person two roles for the
-// same meeting, and both need to show up as theirs to accept/decline.
+// same meeting, and both need to show up as theirs in Roles.
 function deriveMyRoleIds(assignments, account) {
   if (!account) return []
   return assignments
@@ -446,7 +445,7 @@ export async function declineMyRole(meetingId, roleId) {
     .select()
   if (error) {
     console.error('[mockRolesStore] declineMyRole failed:', error.message)
-    throw new Error('Could not decline this role — check your permissions and try again.')
+    throw new Error('Could not back out of this role — check your permissions and try again.')
   }
   if (!data || data.length === 0) {
     throw new Error('Could not find your role for this meeting — try refreshing.')
@@ -464,32 +463,6 @@ export async function declineMyRole(meetingId, roleId) {
       meetingId,
     )
   }
-}
-
-// Acknowledges an auto-assigned role — status stays 'auto' (accepting
-// doesn't retroactively make it "self-selected", per the rule that only
-// a member's own pick counts as that), but also claims taken_by_email
-// for the caller, since auto-assign only ever records taken_by_name.
-// roleId is explicit for the same reason as declineMyRole above.
-export async function acceptAutoAssignedRole(meetingId, roleId) {
-  const account = getAccount()
-  const meeting = await getMeeting(meetingId)
-  if (!roleId || !meeting?.myRoleIds?.includes(roleId)) return
-
-  const { data, error } = await supabase
-    .from('meeting_role_assignments')
-    .update({ accepted_at: new Date().toISOString(), taken_by_email: account?.email })
-    .eq('meeting_id', meetingId)
-    .eq('role_id', roleId)
-    .select()
-  if (error) {
-    console.error('[mockRolesStore] acceptAutoAssignedRole failed:', error.message)
-    throw new Error('Could not accept this role — check your permissions and try again.')
-  }
-  if (!data || data.length === 0) {
-    throw new Error('Could not find your role for this meeting — try refreshing.')
-  }
-  logAction(`You accepted your auto-assigned ${roleName(roleId)} for ${meeting.dateLabel}`)
 }
 
 // Status is always system-decided, never chosen by the VPE: a name

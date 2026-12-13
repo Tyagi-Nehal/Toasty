@@ -1,7 +1,7 @@
 import { X, AlertTriangle } from 'lucide-react'
 import { getDeclinePenalty } from '../lib/points.js'
 
-export default function DeclineRoleModal({
+export default function BackOutRoleModal({
   roleName,
   meetingLabel,
   hoursUntilMeeting,
@@ -20,7 +20,7 @@ export default function DeclineRoleModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between">
-          <h2 className="text-lg font-bold text-ink">Decline {roleName}</h2>
+          <h2 className="text-lg font-bold text-ink">Back out of {roleName}</h2>
           <button
             type="button"
             onClick={onClose}
@@ -54,9 +54,9 @@ export default function DeclineRoleModal({
           <button
             type="button"
             onClick={onConfirm}
-            className="flex-1 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-cream shadow-md shadow-primary/20 transition hover:bg-primary-dark"
+            className="flex-1 rounded-xl bg-red-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-800"
           >
-            Confirm Decline
+            Back out
           </button>
         </div>
       </div>

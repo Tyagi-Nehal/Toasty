@@ -11,11 +11,10 @@ import MemberLayout from '../components/MemberLayout.jsx'
 import UpcomingMeetingCard from '../components/UpcomingMeetingCard.jsx'
 import { getClubConfigurations } from '../lib/clubConfigurations.js'
 import { getUpcomingBookingMeetings } from '../lib/meetingBooking.js'
-import DeclineRoleModal from '../components/DeclineRoleModal.jsx'
+import BackOutRoleModal from '../components/BackOutRoleModal.jsx'
 import MonthlyWinnersBanner from '../components/MonthlyWinnersBanner.jsx'
 import { getAccount } from '../lib/mockAuth.js'
 import {
-  acceptAutoAssignedRole,
   declineMyRole,
   getMeetingRoleEntries,
   getMeetings,
@@ -56,7 +55,7 @@ export default function MemberDashboard() {
 
   const [meetings, setMeetings] = useState([])
   const [loadingMeeting, setLoadingMeeting] = useState(true)
-  const [declineTarget, setDeclineTarget] = useState(null)
+  const [backOutTarget, setBackOutTarget] = useState(null)
   const [notifications, setNotifications] = useState(() => invitation ? invitation.meetings.map((meeting)=>({id:meeting.id,type:'role_assigned',message:`You are invited to ${meeting.label} · ${meeting.dateLabel}.`,link:invitation.path(meeting.id,'dashboard'),time:new Date().toISOString(),read:true})) : getNotifications())
   const [membership, setMembership] = useState(null)
   const [points, setPoints] = useState(0)
@@ -97,20 +96,11 @@ export default function MemberDashboard() {
 
   const upcomingMeetings = invitation ? meetings.filter((meeting)=>meeting.id===invitation.meetingId) : getUpcomingBookingMeetings(meetings, configurations?.bookingMeetingCount ?? 0, new Date(), configurations?.timezone)
 
-  async function handleAccept(meetingId, roleId) {
+  async function handleBackOutConfirm() {
     try {
-      await acceptAutoAssignedRole(meetingId, roleId)
+      await declineMyRole(backOutTarget.meeting.id, backOutTarget.roleId)
       refresh()
-    } catch (err) {
-      window.alert(err.message)
-    }
-  }
-
-  async function handleDeclineConfirm() {
-    try {
-      await declineMyRole(declineTarget.meeting.id, declineTarget.roleId)
-      refresh()
-      setDeclineTarget(null)
+      setBackOutTarget(null)
     } catch (err) {
       window.alert(err.message)
     }
@@ -168,7 +158,7 @@ export default function MemberDashboard() {
               </div>
               <p className="mt-3 text-xs text-ink/50">
                 {points < 0
-                  ? 'Includes a deduction for a declined role this month.'
+                  ? 'Includes a deduction for backing out of a role this month.'
                   : 'No point activity yet this month.'}
               </p>
             </div>}
@@ -181,7 +171,7 @@ export default function MemberDashboard() {
                   : upcomingMeetings.length === 0 ? <p className="mt-3 text-sm text-ink/50">No upcoming meetings scheduled yet.</p>
                     : <div className="mt-4 space-y-4">{upcomingMeetings.map((meeting) => (
                       <UpcomingMeetingCard key={meeting.id} meeting={meeting} membership={membership}
-                        onAccept={handleAccept} onDecline={(selected, roleId) => setDeclineTarget({ meeting: selected, roleId })} />
+                        onBackOut={(selected, roleId) => setBackOutTarget({ meeting: selected, roleId })} />
                     ))}</div>}
             </section>
           </div>
@@ -242,13 +232,13 @@ export default function MemberDashboard() {
         </div>
       </div>
 
-      {declineTarget && (
-        <DeclineRoleModal
-          roleName={getMeetingRoleEntries(declineTarget.meeting.roles).find((role) => role.id === declineTarget.roleId)?.name ?? ''}
-          meetingLabel={`${declineTarget.meeting.dateLabel}, ${declineTarget.meeting.time}`}
-          hoursUntilMeeting={declineTarget.meeting.hoursUntilMeeting ?? 999}
-          onClose={() => setDeclineTarget(null)}
-          onConfirm={handleDeclineConfirm}
+      {backOutTarget && (
+        <BackOutRoleModal
+          roleName={getMeetingRoleEntries(backOutTarget.meeting.roles).find((role) => role.id === backOutTarget.roleId)?.name ?? ''}
+          meetingLabel={`${backOutTarget.meeting.dateLabel}, ${backOutTarget.meeting.time}`}
+          hoursUntilMeeting={backOutTarget.meeting.hoursUntilMeeting ?? 999}
+          onClose={() => setBackOutTarget(null)}
+          onConfirm={handleBackOutConfirm}
         />
       )}
     </MemberLayout>

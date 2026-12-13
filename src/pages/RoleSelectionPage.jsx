@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { CheckCircle2, X, Lock, CircleDot, ShieldCheck } from 'lucide-react'
 import MemberLayout from '../components/MemberLayout.jsx'
-import DeclineRoleModal from '../components/DeclineRoleModal.jsx'
+import BackOutRoleModal from '../components/BackOutRoleModal.jsx'
 import RoleAgendaDetails from '../components/RoleAgendaDetails.jsx'
 import CancelledMeetingNotice from '../components/CancelledMeetingNotice.jsx'
 import {
@@ -68,13 +68,12 @@ export default function RoleSelectionPage({ invitedMeetingId = null }) {
   const invitedClubId=invitation?.clubId
   const invitedView = invitedMeetingId !== null
   const [meetings, setMeetings] = useState([])
-  const [activeMeetingId, setActiveMeetingId] = useState(null)
-  const [declineTarget, setDeclineTarget] = useState(null)
+  const [backOutTarget, setBackOutTarget] = useState(null)
   const [membership, setMembership] = useState(null)
   const [configurations, setConfigurations] = useState(null)
   const [configurationError, setConfigurationError] = useState('')
   const [loading, setLoading] = useState(true)
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const requestedMeetingId = invitedMeetingId ?? (Number(searchParams.get('meeting')) || null)
 
   const refresh = useCallback(() => {
@@ -84,12 +83,8 @@ export default function RoleSelectionPage({ invitedMeetingId = null }) {
       setMeetings(fetched)
       setConfigurations(settings)
       setConfigurationError('')
-      const upcoming = defaultAgendaMeeting(fetched)
-      setActiveMeetingId(
-        (prev) => fetched.find((m) => m.id === (prev ?? requestedMeetingId))?.id ?? upcoming?.id ?? fetched[fetched.length - 1]?.id ?? null,
-      )
     }).catch((err) => {
-      if (invitedView) { setMeetings([]); setActiveMeetingId(null) }
+      if (invitedView) setMeetings([])
       setConfigurations(null)
       setConfigurationError(err.message || 'Could not load meetings. Please try again.')
     }).finally(() => setLoading(false))
@@ -105,7 +100,10 @@ export default function RoleSelectionPage({ invitedMeetingId = null }) {
 
   const isActiveMember = !invitedView && membership?.isActive === true
 
-  const activeMeeting = meetings.find((m) => m.id === activeMeetingId)
+  const activeMeeting = meetings.find((meeting) => meeting.id === requestedMeetingId)
+    ?? defaultAgendaMeeting(meetings) ?? meetings.at(-1)
+  const activeMeetingId = activeMeeting?.id
+  const backOutRoleId = backOutTarget && backOutTarget.meetingId === activeMeetingId ? backOutTarget.roleId : null
 
   const visibleMeetings = sortAgendaMeetings(meetings)
   const bookingMeetings = getUpcomingBookingMeetings(meetings, configurations?.bookingMeetingCount ?? 0, new Date(), configurations?.timezone)
@@ -140,11 +138,11 @@ export default function RoleSelectionPage({ invitedMeetingId = null }) {
     }
   }
 
-  async function handleDeclineConfirm() {
+  async function handleBackOutConfirm() {
     try {
-      await declineMyRole(activeMeetingId, declineTarget)
+      await declineMyRole(activeMeetingId, backOutRoleId)
       refresh()
-      setDeclineTarget(null)
+      setBackOutTarget(null)
     } catch (err) {
       window.alert(err.message)
     }
@@ -168,8 +166,12 @@ export default function RoleSelectionPage({ invitedMeetingId = null }) {
             value={activeMeetingId}
             onChange={(event) => {
               if(invitation){invitation.select(Number(event.target.value));return}
-              setActiveMeetingId(Number(event.target.value))
-              setDeclineTarget(null)
+              setSearchParams((params) => {
+                const next = new URLSearchParams(params)
+                next.set('meeting', event.target.value)
+                return next
+              }, { replace: true })
+              setBackOutTarget(null)
             }}
             className="mt-1 w-full rounded-lg border border-accent/30 bg-white px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none"
           >
@@ -198,7 +200,7 @@ export default function RoleSelectionPage({ invitedMeetingId = null }) {
         {!invitedView && !activeMeeting.cancelled && membership && !membership.isActive && (
           <div className="mt-6 rounded-2xl bg-cream p-4 text-sm text-ink/60">
             Your membership is inactive — contact the Treasurer to renew. You can
-            still view roles, but selecting or declining is turned off until then.
+            still view roles. Renew to select or back out of roles.
           </div>
         )}
 
@@ -233,7 +235,7 @@ export default function RoleSelectionPage({ invitedMeetingId = null }) {
                 ) : (
                   <button
                     type="button"
-                    onClick={() => setDeclineTarget(role.id)}
+                    onClick={() => setBackOutTarget({ meetingId: activeMeetingId, roleId: role.id })}
                     disabled={activeMeeting.finalized || !isActiveMember}
                     title={
                       activeMeeting.finalized
@@ -242,10 +244,10 @@ export default function RoleSelectionPage({ invitedMeetingId = null }) {
                           ? 'Your membership is inactive — contact the Treasurer to renew'
                           : undefined
                     }
-                    className="flex items-center gap-1.5 rounded-full border border-accent/50 px-4 py-2 text-sm font-semibold text-ink/70 transition hover:bg-cream disabled:cursor-not-allowed disabled:opacity-40"
+                    className="flex items-center gap-1.5 rounded-full bg-red-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <X size={15} />
-                    Decline Role
+                    Back out
                   </button>
                 )}
               </div>
@@ -339,13 +341,13 @@ export default function RoleSelectionPage({ invitedMeetingId = null }) {
         )}
       </div>
 
-      {declineTarget && (
-        <DeclineRoleModal
-          roleName={myRoles.find((r) => r.id === declineTarget)?.name ?? ''}
+      {backOutRoleId && (
+        <BackOutRoleModal
+          roleName={myRoles.find((r) => r.id === backOutRoleId)?.name ?? ''}
           meetingLabel={`${activeMeeting.dateLabel}, ${activeMeeting.time}`}
           hoursUntilMeeting={activeMeeting.hoursUntilMeeting ?? 999}
-          onClose={() => setDeclineTarget(null)}
-          onConfirm={handleDeclineConfirm}
+          onClose={() => setBackOutTarget(null)}
+          onConfirm={handleBackOutConfirm}
         />
       )}
     </MemberLayout>

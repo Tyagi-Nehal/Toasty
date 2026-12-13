@@ -76,3 +76,31 @@ test('Back navigation remains available while account and protected pages are lo
   assert.match(html, /Loading/)
   globalThis.__navigationLoading = false
 })
+
+test('upcoming assignments link to Roles for their own meeting and offer only Back out', async () => {
+  const { default: UpcomingMeetingCard } = await server.ssrLoadModule('/src/components/UpcomingMeetingCard.jsx')
+  const { InvitationContext } = await server.ssrLoadModule('/src/lib/InvitationContext.jsx')
+  const meeting = {
+    id: 42, label: 'Meeting 42', dateLabel: 'Thursday',
+    roles: { 'speaker-1': { status: 'auto' } }, myRoleIds: ['speaker-1'],
+  }
+  function renderCard(overrides, invitation = null) {
+    const card = createElement(UpcomingMeetingCard, {
+      meeting: { ...meeting, ...overrides },
+      membership: { isActive: true },
+    })
+    return renderToStaticMarkup(createElement(MemoryRouter, null,
+      createElement(InvitationContext.Provider, { value: invitation }, card)))
+  }
+
+  const assigned = renderCard({})
+  assert.match(assigned, /href="\/roles\?meeting=42"[^>]*>View my roles/)
+  assert.match(assigned, /<button[^>]*bg-red-700[^>]*>.*Back out<\/button>/)
+  assert.doesNotMatch(assigned, /\b(?:Accept|Decline)\b|Awaiting your response/)
+  assert.match(renderCard({ finalized: true }), /<button[^>]*disabled=""[^>]*>.*Back out<\/button>/)
+  assert.match(renderCard({ myRoleIds: [] }), /href="\/roles\?meeting=42"[^>]*>Book a slot/)
+
+  const invited = renderCard({}, { path: (id, tab) => `/invitations/${id}/${tab}` })
+  assert.match(invited, /href="\/invitations\/42\/roles"[^>]*>View my roles/)
+  assert.doesNotMatch(invited, /Back out/)
+})
