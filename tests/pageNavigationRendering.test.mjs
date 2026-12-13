@@ -129,6 +129,6 @@ test('member navbar keeps one parent tab active on officer, profile, and meeting
     assert.equal(activeHref({ pathname:'/profile', state:{ memberTab:tab } }), tab)
   }
   const path = (id, view) => `/invited-meetings/${id}/${view}`
-  assert.equal(activeHref('/invited-meetings/42', { meetingId:42, view:'dashboard', path }), path(42,'dashboard'))
-  assert.equal(activeHref(path(42,'attendance'), { meetingId:42, view:'attendance', path }), path(42,'attendance'))
+  assert.equal(activeHref('/invited-meetings/42', { meetingId:42, view:'dashboard', path, meetings:[{ id:42 }] }), path(42,'dashboard'))
+  assert.equal(activeHref(path(42,'attendance'), { meetingId:42, view:'attendance', path, meetings:[{ id:42 }] }), path(42,'attendance'))
 })

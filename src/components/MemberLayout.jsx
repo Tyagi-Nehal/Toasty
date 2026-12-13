@@ -125,7 +125,11 @@ export default function MemberLayout({ children, guestMeeting = null, notificati
   const navigate = useNavigate()
   const location = useLocation()
   const account = getAccount()
-  const ownFeed = useMemberNotifications(account?.clubId, !guestMeeting && !notificationsFeed && account?.status === 'approved')
+  const ownFeed = useMemberNotifications({
+    clubId: account?.clubId,
+    enabled: !notificationsFeed && (Boolean(invitation) || (!guestMeeting && account?.status === 'approved')),
+    invitedMeetingIds: invitation?.meetings.map((meeting) => meeting.id) ?? null,
+  })
   const { notifications, markNotificationsRead, refreshLocal, readError } = notificationsFeed ?? ownFeed
   const unreadCount = notifications.filter((n) => !n.read).length
   // Straight back to this member's own club page, not a hardcoded
@@ -240,7 +244,7 @@ export default function MemberLayout({ children, guestMeeting = null, notificati
                       )}
                     </div>
                     <Link
-                      to={invitation ? invitation.path(invitation.meetingId,'dashboard')+'#notifications' : '/dashboard#notifications'}
+                      to={invitation ? invitation.path(invitation.meetingId,'dashboard')+'#notifications' : guestMeeting ? '/invitations#notifications' : '/dashboard#notifications'}
                       onClick={() => setNotifOpen(false)}
                       className="mt-1 block rounded-lg px-2.5 py-2 text-center text-xs font-semibold text-primary hover:bg-cream"
                     >

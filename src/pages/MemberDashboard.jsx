@@ -56,9 +56,13 @@ export default function MemberDashboard() {
   const [meetings, setMeetings] = useState([])
   const [loadingMeeting, setLoadingMeeting] = useState(true)
   const [backOutTarget, setBackOutTarget] = useState(null)
-  const notificationsFeed = useMemberNotifications(clubId, !invitation && account?.status === 'approved')
+  const notificationsFeed = useMemberNotifications({
+    clubId,
+    enabled: Boolean(invitation) || account?.status === 'approved',
+    invitedMeetingIds: invitation?.meetings.map((meeting) => meeting.id) ?? null,
+  })
   const notifications = invitation
-    ? invitation.meetings.map((meeting) => ({ id: meeting.id, type: 'role_assigned', message: `You are invited to ${meeting.label} · ${meeting.dateLabel}.`, link: invitation.path(meeting.id, 'dashboard'), time: new Date().toISOString(), read: true }))
+    ? [...notificationsFeed.notifications, ...invitation.meetings.map((meeting) => ({ id: meeting.id, type: 'role_assigned', message: `You are invited to ${meeting.label} · ${meeting.dateLabel}.`, link: invitation.path(meeting.id, 'dashboard'), time: new Date().toISOString(), read: true }))]
     : notificationsFeed.notifications
   const [membership, setMembership] = useState(null)
   const [points, setPoints] = useState(0)
@@ -105,7 +109,7 @@ export default function MemberDashboard() {
   }
 
   return (
-    <MemberLayout notificationsFeed={invitation ? undefined : notificationsFeed}>
+    <MemberLayout notificationsFeed={notificationsFeed}>
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-2xl font-extrabold text-ink sm:text-3xl">

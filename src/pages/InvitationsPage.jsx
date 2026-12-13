@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Bell } from 'lucide-react'
+import { useMemberNotifications } from '../lib/useMemberNotifications.js'
 import { useAuth } from '../lib/AuthContext.jsx'
 import { getMyMeetingInvitations } from '../lib/meetingGuests.js'
 import { groupInvitationsByClub, invitedMeetingPath } from '../lib/invitationNavigation.js'
@@ -12,6 +14,10 @@ export default function InvitationsPage() {
   const [selectedClub, setSelectedClub] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const { notifications, markNotificationsRead, readError } = useMemberNotifications({
+    enabled: Boolean(email),
+    invitedMeetingIds: invitations.map((meeting) => meeting.meeting_id),
+  })
   useEffect(()=>{
     if (!email) { setInvitations([]); setLoading(false); return }
     let active=true
@@ -27,6 +33,21 @@ export default function InvitationsPage() {
     <main id="invitations" className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
       <Link to="/" className="text-sm font-semibold text-primary">← Home</Link>
       <h1 className="mt-4 text-2xl font-extrabold text-ink sm:text-3xl">Clubs that have invited you</h1>
+      {notifications.length > 0 && <section id="notifications" aria-label="Invited meeting notifications" className="mt-6 scroll-mt-24 rounded-3xl border border-accent/30 bg-white p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 font-bold text-ink"><Bell size={16} className="text-primary" />Notifications</h2>
+          {notifications.some((notice) => !notice.read) && <button type="button" onClick={markNotificationsRead} className="text-xs font-semibold text-primary hover:underline">Mark all as read</button>}
+        </div>
+        {readError && <p role="alert" className="mt-2 text-xs text-red-700">{readError}</p>}
+        <ul className="mt-3 max-h-72 space-y-1 overflow-y-auto">
+          {notifications.map((notice) => <li key={notice.id}>
+            <Link to={notice.link} className={`block rounded-xl px-3 py-2 text-sm hover:bg-cream ${notice.read ? 'text-ink/60' : 'font-semibold text-ink'}`}>
+              <p className="whitespace-pre-line break-words">{notice.message}</p>
+              <time dateTime={notice.time} className="mt-1 block text-xs font-normal text-ink/50">{new Date(notice.time).toLocaleString()}</time>
+            </Link>
+          </li>)}
+        </ul>
+      </section>}
       {(authLoading || loading) ? <p className="mt-5 text-sm">Loading invitations…</p> : !account ? <p className="mt-5 text-sm">Sign in to view your club invitations.</p> : error ? <p role="alert" className="mt-5 text-sm text-red-700">{error}</p> : !clubs.length ? <p className="mt-5 text-sm text-ink/60">No club invitations yet.</p> : <div className="mt-6 grid items-start gap-6 md:grid-cols-[minmax(14rem,1fr)_2fr]">
         <section aria-label="Inviting clubs" className="space-y-3">
           {clubs.map((item)=><button key={item.id} type="button" aria-pressed={item.id===club?.id} onClick={()=>setSelectedClub(item.id)} className={`w-full rounded-3xl border bg-white p-5 text-left transition ${item.id===club?.id?'border-primary ring-1 ring-primary':'border-accent/30 hover:border-primary'}`}>

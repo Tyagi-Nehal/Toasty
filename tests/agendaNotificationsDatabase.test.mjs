@@ -4,7 +4,7 @@ import { productionDatabase } from './helpers/productionDatabase.mjs'
 
 test('sent agenda updates reach approved club recipients with exact changes and private read state', async () => {
   const db = await productionDatabase()
-  const identities = ['vpe', 'member', 'tmod', 'pending', 'outsider', 'guest']
+  const identities = ['vpe', 'member', 'tmod', 'pending', 'outsider', 'guest', 'late-guest']
   const email = (name) => `${name}@example.invalid`
   const uid = (name) => `00000000-0000-4000-8000-00000000000${identities.indexOf(name) + 1}`
   try {
@@ -22,13 +22,16 @@ test('sent agenda updates reach approved club recipients with exact changes and 
         ('Outsider','outsider@example.invalid','approved','notice-b');
       insert into meetings(club_id,label,meeting_date)
         values('notice-a','Meeting 42',current_date+7);`)
-    for (const name of identities) {
+    for (const name of identities.filter((name) => name !== 'late-guest')) {
       await db.query('insert into auth.users(id,email,email_confirmed_at) values($1,$2,now())', [uid(name), email(name)])
     }
     const [{ id }] = (await db.query("select id from meetings where label='Meeting 42'")).rows
     await db.query(`insert into meeting_role_assignments(meeting_id,club_id,role_id,status,taken_by_name,taken_by_email)
       values($1,'notice-a','tmod','auto','TMOD',$2),($1,'notice-a','grammarian','auto','TMOD',$2),($1,'notice-a','saa','auto','TMOD',$2)`, [id,email('tmod')])
-    await db.query("insert into meeting_guests(meeting_id,club_id,designation,name,email) values($1,'notice-a','Guest','Guest',$2)", [id,email('guest')])
+    await db.query(`insert into meeting_guests(meeting_id,club_id,designation,name,email) values
+      ($1,'notice-a','Guest','Guest',$2),
+      ($1,'notice-a','Guest','Late guest',$3),
+      ($1,'notice-a','TM','Member also invited',$4)`, [id,email('guest'),email('late-guest'),email('member')])
 
     async function identity(name, role = 'authenticated') {
       await db.exec('reset role')
@@ -90,10 +93,49 @@ test('sent agenda updates reach approved club recipients with exact changes and 
     assert.ok((await notices()).rows.every((notice) => !notice.read))
     await db.exec('reset role')
     await db.query("update member_signups set status='rejected' where email=$1", [email('member')])
-    for (const name of ['member', 'pending', 'outsider', 'guest']) {
+    // The member loses the club route but still holds a meeting invitation.
+    await identity('member')
+    assert.equal((await notices()).rows.length, 5)
+    for (const name of ['pending', 'outsider']) {
       await identity(name)
       assert.equal((await notices()).rows.length, 0, name)
     }
+    await db.exec('reset role')
+    const [{ id: hidden }] = (await db.query("insert into meetings(club_id,label,meeting_date) values('notice-a','Hidden meeting',current_date+14) returning id")).rows
+    await publish({ ...sent, meeting_id:hidden })
+    const [{ id: foreignNotice }] = (await db.query('select id from agenda_notifications where meeting_id=$1 limit 1', [hidden])).rows
+
+    await identity('guest')
+    const guestInbox = (await notices()).rows
+    assert.equal(guestInbox.length, 5)
+    assert.ok(guestInbox.every((notice) => notice.meeting_id === id && notice.guest_invitation_id))
+    assert.equal(guestInbox[3].message, inbox[3].message)
+    assert.equal((await db.query('select * from agenda_notifications where meeting_id=$1', [hidden])).rows.length, 0)
+    assert.equal((await db.query('update agenda_notifications set read=true where id=$1 returning id', [foreignNotice])).rows.length, 0)
+    await db.query('update agenda_notifications set read=true')
+    assert.ok((await notices()).rows.every((notice) => notice.read))
+    await assert.rejects(db.query("update agenda_notifications set message='spoof'"), /permission denied/)
+
+    await db.exec('reset role')
+    await db.query('insert into auth.users(id,email) values($1,$2)', [uid('late-guest'), email('late-guest')])
+    await identity('late-guest')
+    assert.equal((await notices()).rows.length, 0, 'unconfirmed guests cannot see invitations')
+    await db.exec('reset role')
+    await db.query('update auth.users set email_confirmed_at=now() where id=$1', [uid('late-guest')])
+    await identity('late-guest')
+    const lateInbox = (await notices()).rows
+    assert.equal(lateInbox.length, 5, 'delivery starts from the invitation before first sign-in')
+    assert.ok(lateInbox.every((notice) => !notice.read), 'guest read state is private')
+    await db.exec('reset role')
+    const [{ id: revoked }] = (await db.query('update meeting_guests set revoked_at=now() where meeting_id=$1 and email=$2 returning id',
+      [id,email('guest')])).rows
+    await identity('guest')
+    assert.equal((await notices()).rows.length, 0, 'revocation hides previously delivered notices')
+    assert.equal((await db.query('update agenda_notifications set read=false returning id')).rows.length, 0)
+    await db.exec('reset role')
+    await db.query("update agendas set theme='After revocation' where meeting_id=$1", [id])
+    assert.equal((await db.query('select * from agenda_notifications where guest_invitation_id=$1', [revoked])).rows.length, 5,
+      'revoked invitations receive no further copies')
     await identity('member', 'anon')
     await assert.rejects(notices(), /permission denied/)
   } finally {
