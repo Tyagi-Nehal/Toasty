@@ -5,6 +5,14 @@ export const officerPages = new Set([
   '/photo-upload', '/manage-mentors',
 ])
 
+export function memberNavSection(pathname, originatingTab) {
+  const section = '/' + pathname.split('/')[1]
+  if (officerPages.has(section)) return '/excom-dashboard'
+  if (section === '/profile' || section === '/feedback') return originatingTab ?? '/dashboard'
+  if (section === '/poll') return '/dashboard'
+  return section
+}
+
 const authPages = new Set(['/login', '/signup', '/founder-login'])
 
 export function pageFallback(pathname, account) {

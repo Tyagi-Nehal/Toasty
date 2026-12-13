@@ -3,8 +3,8 @@
 // read this same store, instead of the bell only working on one page.
 // Real actions elsewhere in the app push into it via pushNotification()
 // rather than keeping a disconnected static list: see the call sites in
-// mockAgendaStore.js (agenda sent), mockPollStore.js (poll released),
-// and mockRolesStore.js (VPE assigns you a role).
+// mockPollStore.js (poll released) and mockRolesStore.js (VPE assigns you a role).
+// Delivered agenda notices are loaded separately from Supabase.
 
 const STORAGE_KEY = 'toasty_notifications'
 const MAX_ENTRIES = 30

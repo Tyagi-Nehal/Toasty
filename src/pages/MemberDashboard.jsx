@@ -21,7 +21,7 @@ import {
 } from '../lib/mockRolesStore.js'
 import { getRosterStatusForEmail } from '../lib/mockRosterStore.js'
 import { getMemberMonthlyPoints } from '../lib/mockPointsStore.js'
-import { getNotifications, markAllRead } from '../lib/mockNotificationsStore.js'
+import { useMemberNotifications } from '../lib/useMemberNotifications.js'
 import { notificationIcons, defaultNotificationIcon } from '../components/notificationMeta.js'
 
 function formatDate(dateStr) {
@@ -56,7 +56,10 @@ export default function MemberDashboard() {
   const [meetings, setMeetings] = useState([])
   const [loadingMeeting, setLoadingMeeting] = useState(true)
   const [backOutTarget, setBackOutTarget] = useState(null)
-  const [notifications, setNotifications] = useState(() => invitation ? invitation.meetings.map((meeting)=>({id:meeting.id,type:'role_assigned',message:`You are invited to ${meeting.label} · ${meeting.dateLabel}.`,link:invitation.path(meeting.id,'dashboard'),time:new Date().toISOString(),read:true})) : getNotifications())
+  const notificationsFeed = useMemberNotifications(clubId, !invitation && account?.status === 'approved')
+  const notifications = invitation
+    ? invitation.meetings.map((meeting) => ({ id: meeting.id, type: 'role_assigned', message: `You are invited to ${meeting.label} · ${meeting.dateLabel}.`, link: invitation.path(meeting.id, 'dashboard'), time: new Date().toISOString(), read: true }))
+    : notificationsFeed.notifications
   const [membership, setMembership] = useState(null)
   const [points, setPoints] = useState(0)
   const [configurations, setConfigurations] = useState(null)
@@ -89,11 +92,6 @@ export default function MemberDashboard() {
     }
   }, [location.hash])
 
-  function handleMarkAllRead() {
-    markAllRead()
-    setNotifications(getNotifications())
-  }
-
   const upcomingMeetings = invitation ? meetings.filter((meeting)=>meeting.id===invitation.meetingId) : getUpcomingBookingMeetings(meetings, configurations?.bookingMeetingCount ?? 0, new Date(), configurations?.timezone)
 
   async function handleBackOutConfirm() {
@@ -107,7 +105,7 @@ export default function MemberDashboard() {
   }
 
   return (
-    <MemberLayout>
+    <MemberLayout notificationsFeed={invitation ? undefined : notificationsFeed}>
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-2xl font-extrabold text-ink sm:text-3xl">
@@ -189,13 +187,14 @@ export default function MemberDashboard() {
               {notifications.some((n) => !n.read) && (
                 <button
                   type="button"
-                  onClick={handleMarkAllRead}
+                  onClick={notificationsFeed.markNotificationsRead}
                   className="text-xs font-semibold text-primary hover:underline"
                 >
                   Mark all as read
                 </button>
               )}
             </div>
+            {notificationsFeed.readError && <p role="alert" className="mt-2 text-xs text-red-700">{notificationsFeed.readError}</p>}
             <ul className="mt-4 space-y-3">
               {notifications.map((n) => {
                 const Icon = notificationIcons[n.type] ?? defaultNotificationIcon
@@ -215,7 +214,7 @@ export default function MemberDashboard() {
                       </div>
                       <div className="min-w-0">
                         <p
-                          className={`text-sm leading-snug ${
+                          className={`whitespace-pre-line break-words text-sm leading-snug ${
                             n.read ? 'text-ink/60' : 'font-medium text-ink'
                           }`}
                         >

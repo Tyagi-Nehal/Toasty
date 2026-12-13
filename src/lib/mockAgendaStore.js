@@ -23,7 +23,6 @@ import { getMeetingGuestRoleNames } from './meetingGuests.js'
 
 import { supabase } from './supabaseClient.js'
 import { getMeeting } from './mockRolesStore.js'
-import { pushNotification } from './mockNotificationsStore.js'
 import { getAccount, hasExcomRole } from './mockAuth.js'
 import { hasMeetingLink, isMeetingLink } from './agendaDetails.js'
 import { getClubConfigurations } from './clubConfigurations.js'
@@ -451,11 +450,6 @@ export async function sendAgendaToMembers(meetingId, agenda) {
   const next = { ...synced, sentAt: new Date().toISOString(), sentSnapshot: synced.items }
   const saved = await persistAgenda(meetingId, next)
   logAction(`Agenda sent to members for ${agenda.dateLabel}`)
-  pushNotification({
-    type: 'agenda_updated',
-    message: `The agenda for ${agenda.dateLabel} was sent to members.`,
-    link: '/agenda',
-  })
   return saved
 }
 

@@ -104,3 +104,31 @@ test('upcoming assignments link to Roles for their own meeting and offer only Ba
   assert.match(invited, /href="\/invitations\/42\/roles"[^>]*>View my roles/)
   assert.doesNotMatch(invited, /Back out/)
 })
+
+test('member navbar keeps one parent tab active on officer, profile, and meeting pages', async () => {
+  const { default: MemberLayout } = await server.ssrLoadModule('/src/components/MemberLayout.jsx')
+  const { InvitationContext } = await server.ssrLoadModule('/src/lib/InvitationContext.jsx')
+  const account = { name:'Navigation Test', email:'nav@example.test', status:'approved', clubId:'test-club', excomRoles:['VPE'] }
+  globalThis.__navigationAccount = account
+  memory.set('toasty_mock_account', JSON.stringify(account))
+
+  function activeHref(path, invitation = null) {
+    const html = renderToStaticMarkup(createElement(MemoryRouter, { initialEntries:[path] },
+      createElement(InvitationContext.Provider, { value:invitation }, createElement(MemberLayout))))
+    const nav = html.match(/<nav aria-label="Member navigation"[^>]*>(.*?)<\/nav>/s)[1]
+    const active = [...nav.matchAll(/<a(?=[^>]*aria-current="(?:page|location)")[^>]*href="([^"]+)"/g)]
+    assert.equal(active.length, 1)
+    return active[0][1]
+  }
+
+  for (const path of ['/role-management', '/agenda-editor', '/club-configurations/agenda-defaults', '/photo-upload', '/attendance', '/mom', '/pathway-progress']) {
+    assert.equal(activeHref(path), '/excom-dashboard', path)
+  }
+  for (const tab of ['/dashboard', '/roles', '/agenda', '/minutes', '/attendance-log', '/photos', '/achievements', '/pathways']) {
+    assert.equal(activeHref(tab + '?meeting=42'), tab)
+    assert.equal(activeHref({ pathname:'/profile', state:{ memberTab:tab } }), tab)
+  }
+  const path = (id, view) => `/invited-meetings/${id}/${view}`
+  assert.equal(activeHref('/invited-meetings/42', { meetingId:42, view:'dashboard', path }), path(42,'dashboard'))
+  assert.equal(activeHref(path(42,'attendance'), { meetingId:42, view:'attendance', path }), path(42,'attendance'))
+})

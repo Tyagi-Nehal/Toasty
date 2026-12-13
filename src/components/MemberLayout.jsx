@@ -19,7 +19,8 @@ import {
 import Logo from './Logo.jsx'
 import Avatar from './Avatar.jsx'
 import { getAccount, hasExcomRole, getDisplayRole, switchActiveClub } from '../lib/mockAuth.js'
-import { getNotifications, markAllRead } from '../lib/mockNotificationsStore.js'
+import { useMemberNotifications } from '../lib/useMemberNotifications.js'
+import { memberNavSection } from '../lib/pageNavigation.js'
 import { notificationIcons, defaultNotificationIcon } from './notificationMeta.js'
 
 function timeAgo(isoString) {
@@ -115,17 +116,18 @@ function ClubSwitcher({ account }) {
   )
 }
 
-export default function MemberLayout({ children, guestMeeting = null }) {
+export default function MemberLayout({ children, guestMeeting = null, notificationsFeed }) {
   const {signOut}=useAuth()
   const invitation=useInvitation()
   guestMeeting=invitation?.meetingId ?? guestMeeting
   const [menuOpen, setMenuOpen] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
-  const [notifications, setNotifications] = useState(() => guestMeeting ? [] : getNotifications())
-  const unreadCount = notifications.filter((n) => !n.read).length
   const navigate = useNavigate()
   const location = useLocation()
   const account = getAccount()
+  const ownFeed = useMemberNotifications(account?.clubId, !guestMeeting && !notificationsFeed && account?.status === 'approved')
+  const { notifications, markNotificationsRead, refreshLocal, readError } = notificationsFeed ?? ownFeed
+  const unreadCount = notifications.filter((n) => !n.read).length
   // Straight back to this member's own club page, not a hardcoded
   // "whichever club happens to be first" — was getApprovedClubs()[0]
   // before club_id existed on the account, which meant a second club's
@@ -142,19 +144,20 @@ export default function MemberLayout({ children, guestMeeting = null }) {
     ...excomNavLinks.filter((link) => hasExcomRole(link.role)),
   ]
 
+  const currentTab = invitation
+    ? invitation.path(invitation.meetingId, invitation.view)
+    : guestMeeting === 'profile' ? '/invitations'
+      : guestMeeting ? location.pathname : memberNavSection(location.pathname, location.state?.memberTab)
+  const activeTab = navLinks.find(({ to }) => to === currentTab)?.to ?? navLinks[0]?.to
+
   async function handleLogout() {
     await signOut()
     navigate('/')
   }
 
   function toggleNotifications() {
-    if (!notifOpen) setNotifications(guestMeeting ? [] : getNotifications())
+    if (!notifOpen) refreshLocal()
     setNotifOpen((v) => !v)
-  }
-
-  function handleMarkAllRead() {
-    markAllRead()
-    setNotifications(getNotifications())
   }
 
   return (
@@ -191,13 +194,14 @@ export default function MemberLayout({ children, guestMeeting = null }) {
                       {unreadCount > 0 && (
                         <button
                           type="button"
-                          onClick={handleMarkAllRead}
+                          onClick={markNotificationsRead}
                           className="text-xs font-semibold text-primary hover:underline"
                         >
                           Mark all as read
                         </button>
                       )}
                     </div>
+                    {readError && <p role="alert" className="px-2.5 text-xs text-red-700">{readError}</p>}
                     <div className="max-h-80 overflow-y-auto">
                       {notifications.length > 0 ? (
                         notifications.slice(0, 8).map((n) => {
@@ -218,7 +222,7 @@ export default function MemberLayout({ children, guestMeeting = null }) {
                               </div>
                               <div className="min-w-0">
                                 <p
-                                  className={`text-xs leading-snug ${
+                                  className={`whitespace-pre-line break-words text-xs leading-snug ${
                                     n.read ? 'text-ink/60' : 'font-medium text-ink'
                                   }`}
                                 >
@@ -278,6 +282,7 @@ export default function MemberLayout({ children, guestMeeting = null }) {
                     <Link to="/invitations" onClick={()=>setMenuOpen(false)} className="block rounded-lg px-3 py-2 text-sm text-ink hover:bg-cream">My invitations</Link>
                     <Link
                       to="/profile"
+                      state={{ memberTab: activeTab }}
                       onClick={() => setMenuOpen(false)}
                       className="block rounded-lg px-3 py-2 text-sm text-ink hover:bg-cream"
                     >
@@ -285,6 +290,7 @@ export default function MemberLayout({ children, guestMeeting = null }) {
                     </Link>
                     {!guestMeeting && <Link
                       to="/feedback"
+                      state={{ memberTab: activeTab }}
                       onClick={() => setMenuOpen(false)}
                       className="block rounded-lg px-3 py-2 text-sm text-ink hover:bg-cream"
                     >
@@ -307,11 +313,12 @@ export default function MemberLayout({ children, guestMeeting = null }) {
 
         <nav aria-label="Member navigation" className="mx-auto flex max-w-6xl flex-wrap items-center gap-1.5 border-t border-accent/20 px-4 py-3 sm:px-6">
           {navLinks.map(({ to, label, icon: Icon }) => {
-            const active = location.pathname === to
+            const active = activeTab === to
             return (
               <Link
                 key={to}
                 to={to}
+                aria-current={active ? (location.pathname === to ? 'page' : 'location') : undefined}
                 className={`flex shrink-0 items-center gap-2 rounded-full px-3.5 py-2.5 text-sm font-medium transition ${
                   active
                     ? 'bg-primary text-cream'
