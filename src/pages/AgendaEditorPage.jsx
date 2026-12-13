@@ -6,12 +6,14 @@ import CancelledMeetingNotice from '../components/CancelledMeetingNotice.jsx'
 import AgendaPrintView from '../components/AgendaPrintView.jsx'
 import MeetingModeFields from '../components/MeetingModeFields.jsx'
 import { defaultAgendaMeeting, sortAgendaMeetings } from '../lib/agendaDetails.js'
+import { useAgendaDetailsUpdates } from '../lib/useAgendaDetailsUpdates.js'
 import {
   addAgendaRow,
   generateAgenda,
   getAgenda,
   getAgendaChangeSummary,
   getAgendaHistory,
+  mergeAgendaDetails,
   minutesToTime,
   persistAgenda,
   removeAgendaRow,
@@ -290,6 +292,11 @@ export default function AgendaEditorPage() {
     return () => { cancelled = true }
   }, [activeMeetingId])
 
+  useAgendaDetailsUpdates(activeMeetingId, (latest) => {
+    if (dirtyRef.current || saving || latest.meetingId !== activeMeetingId) return
+    setAgenda((current) => mergeAgendaDetails(current, latest))
+  })
+
   function refresh(next) {
     dirtyRef.current = false
     setAgenda(next)
@@ -384,7 +391,7 @@ export default function AgendaEditorPage() {
       return
     }
     cancelPendingSave()
-    await runAgendaAction(() => generateAgenda(activeMeetingId, null))
+    await runAgendaAction(() => generateAgenda(activeMeetingId, null, { reset: true }))
   }
 
   function handleHeaderChange(field, value) {

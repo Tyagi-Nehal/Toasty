@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'react'
 import MeetingModeFields from './MeetingModeFields.jsx'
-import { getAgenda, saveRoleAgendaDetails } from '../lib/mockAgendaStore.js'
+import { getAgenda, mergeAgendaDetails, saveRoleAgendaDetails } from '../lib/mockAgendaStore.js'
 import { hasMeetingLink, isMeetingLink } from '../lib/agendaDetails.js'
+import { useAgendaDetailsUpdates } from '../lib/useAgendaDetailsUpdates.js'
+
+const emptyAgenda = { theme: '', wordOfDay: '', meaning: '', meetingMode: 'Offline', meetingLink: '', venue: '' }
 
 export default function RoleAgendaDetails({ meeting, roleId }) {
-  const [draft, setDraft] = useState(null)
+  const [saved, setSaved] = useState(null)
+  const [edits, setEdits] = useState({})
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -13,27 +17,41 @@ export default function RoleAgendaDetails({ meeting, roleId }) {
     if (!supported) return
     let cancelled = false
     getAgenda(meeting.id).then((agenda) => {
-      if (!cancelled) setDraft(agenda ?? { theme: '', wordOfDay: '', meaning: '', meetingMode: 'Offline', meetingLink: '', venue: '' })
+      if (!cancelled) setSaved(agenda ?? emptyAgenda)
     }).catch(() => { if (!cancelled) setError('Could not load agenda details. Please try again.') })
     return () => { cancelled = true }
   }, [meeting.id, supported])
+  useAgendaDetailsUpdates(supported && !meeting.cancelled ? meeting.id : null, (latest) => {
+    if (!saving) setSaved((current) => mergeAgendaDetails(current?.meetingId ? current : null, latest))
+  })
   if (!supported) return null
 
+  const draft = saved && { ...saved, ...edits }
+  const overridden = saved?.vpeOverriddenFields ?? []
+  const overrideLabel = (field) => overridden.includes(field) && (
+    <span className="ml-2 font-semibold text-primary">Overridden by VPE</span>
+  )
+
   function update(field, value) {
-    setDraft((previous) => ({ ...previous, [field]: value }))
+    setEdits((previous) => ({ ...previous, [field]: value }))
     setMessage('')
     setError('')
   }
   async function save(event) {
     event.preventDefault()
-    if (roleId === 'saa' && hasMeetingLink(draft.meetingMode) && !isMeetingLink(draft.meetingLink)) {
-      setError('Enter a valid meeting link starting with https:// or http://.')
-      return
-    }
     setSaving(true)
     setError('')
     try {
-      await saveRoleAgendaDetails(meeting.id, roleId, draft)
+      // Use current saved values for fields this role holder did not edit.
+      const current = await getAgenda(meeting.id)
+      const next = { ...emptyAgenda, ...current, ...edits }
+      if (roleId === 'saa' && hasMeetingLink(next.meetingMode) && !isMeetingLink(next.meetingLink)) {
+        setError('Enter a valid meeting link starting with https:// or http://.')
+        return
+      }
+      await saveRoleAgendaDetails(meeting.id, roleId, next)
+      setSaved(await getAgenda(meeting.id) ?? next)
+      setEdits({})
       setMessage('Saved to the agenda. The VPE can override these details.')
     } catch (err) {
       setError(err.message || 'Could not save agenda details.')
@@ -49,16 +67,17 @@ export default function RoleAgendaDetails({ meeting, roleId }) {
       <p className="mb-3 text-xs text-ink/60">{roleId === 'saa' ? 'Set the meeting mode and logistics for the agenda.' : 'Add your role’s details to the agenda.'}</p>
       {!draft ? <p className="text-sm text-ink/50">Loading agenda details…</p> : (
         <>
-          {roleId === 'saa' ? <MeetingModeFields prefix={prefix} value={draft} onChange={update} disabled={disabled} /> : (
+          {roleId === 'saa' ? <MeetingModeFields prefix={prefix} value={draft} onChange={update} disabled={disabled} overriddenFields={overridden} /> : (
             <div className="space-y-3">
               <label className="block text-xs text-ink/60" htmlFor={`${prefix}-value`}>
                 {roleId === 'tmod' ? 'Theme' : 'Word Of The Day'}
+                {overrideLabel(roleId === 'tmod' ? 'theme' : 'word_of_day')}
                 <input id={`${prefix}-value`} required maxLength={200} disabled={disabled} className={inputClass}
                   value={(roleId === 'tmod' ? draft.theme : draft.wordOfDay) || ''}
                   onChange={(e) => update(roleId === 'tmod' ? 'theme' : 'wordOfDay', e.target.value)} />
               </label>
               {roleId === 'grammarian' && <label className="block text-xs text-ink/60" htmlFor={`${prefix}-meaning`}>
-                Meaning
+                Meaning{overrideLabel('meaning')}
                 <textarea id={`${prefix}-meaning`} required maxLength={2000} value={draft.meaning || ''} disabled={disabled}
                   onChange={(e) => update('meaning', e.target.value)} className={inputClass} />
               </label>}

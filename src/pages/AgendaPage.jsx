@@ -5,7 +5,8 @@ import { useSearchParams } from 'react-router-dom'
 import { Clock, User, Megaphone, CalendarClock } from 'lucide-react'
 import MemberLayout from '../components/MemberLayout.jsx'
 import { getAccount } from '../lib/mockAuth.js'
-import { getAgenda, getAgendaChangeSummary, syncAgendaWithRoleBoard } from '../lib/mockAgendaStore.js'
+import { useAgendaDetailsUpdates } from '../lib/useAgendaDetailsUpdates.js'
+import { getAgenda, mergeAgendaDetails, getAgendaChangeSummary, syncAgendaWithRoleBoard } from '../lib/mockAgendaStore.js'
 import { findNextActiveMeeting, getMeetings } from '../lib/mockRolesStore.js'
 import { hasMeetingLink, hasVenue, isMeetingLink } from '../lib/agendaDetails.js'
 
@@ -63,6 +64,10 @@ export default function AgendaPage() {
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
   }, [requestedMeetingId, invitedMeetings])
+
+  useAgendaDetailsUpdates(loading ? null : meeting?.id, (latest) => {
+    if (latest.meetingId === meeting?.id) setAgenda((current) => mergeAgendaDetails(current, latest))
+  })
 
   if (loading) {
     return (

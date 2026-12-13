@@ -31,6 +31,7 @@ test('Role agenda details enforce assignment ownership and preserve unrelated ag
     await db.exec(sql); await db.exec(sql)
     // Exercise the final deployed agenda API after both branches' SQL, not only the historical base.
     await db.exec(await readFile(new URL('../supabase/migrations/20261211154305_agenda_meeting_mode.sql', import.meta.url),'utf8'))
+    await db.exec(await readFile(new URL('../supabase/migrations/20261213114424_agenda_role_detail_overrides.sql', import.meta.url),'utf8'))
     async function identity(email, role='authenticated') {
       await db.exec('reset role')
       await db.query("select set_config('request.jwt.claims',$1,false)",[JSON.stringify({sub:'00000000-0000-4000-8000-000000000001',email,club_id:'a'})])
@@ -62,10 +63,31 @@ test('Role agenda details enforce assignment ownership and preserve unrelated ag
     await identity('vpe@example.com')
     await db.query('select save_agenda_draft($1,$2)',[draft,original])
     row = (await db.query('select * from agendas')).rows[0]
+    assert.deepEqual(row.vpe_overridden_fields,['venue'])
     assert.equal(row.meeting_mode,'Hybrid'); assert.equal(row.meeting_link,'https://example.com/meeting')
     assert.equal(row.theme,'New theme'); assert.equal(row.venue,'Hall'); assert.equal(row.word_of_day,'Resilience')
     await db.query('select save_agenda_draft($1,$2)',[{...draft,theme:'VPE theme'},original])
-    assert.equal((await db.query('select theme from agendas')).rows[0].theme,'VPE theme')
+    row = (await db.query('select * from agendas')).rows[0]
+    assert.equal(row.theme,'VPE theme')
+    assert.deepEqual(row.vpe_overridden_fields,['theme','venue'])
+    const vpeBaseline = {theme:row.theme,wordOfDay:row.word_of_day,meaning:row.meaning,
+      meetingMode:row.meeting_mode,meetingLink:row.meeting_link,venue:row.venue}
+    await db.query('select save_agenda_draft($1,$2)',[{...row,word_of_day:'Resolve',meaning:'Determination',
+      venue:'Room Two',meeting_link:'https://example.com/vpe'},vpeBaseline])
+    row = (await db.query('select * from agendas')).rows[0]
+    assert.deepEqual(row.vpe_overridden_fields,['theme','word_of_day','meaning','meeting_link','venue'])
+    await identity('tmod@example.com')
+    await save('tmod','Theme after generation')
+    await identity('grammar@example.com')
+    await save('grammarian','Resolve','A fixed intention')
+    await identity('saa@example.com')
+    await db.query('select save_saa_agenda_details($1,$2,$3,$4)',[1,'Hybrid','https://example.com/new','Room Two'])
+    row = (await db.query('select * from agendas')).rows[0]
+    assert.equal(row.theme,'Theme after generation')
+    assert.equal(row.meaning,'A fixed intention')
+    assert.equal(row.meeting_link,'https://example.com/new')
+    assert.deepEqual(row.items,[{segment:'Welcome'}])
+    assert.deepEqual(row.vpe_overridden_fields,['word_of_day','venue'])
     await db.exec('reset role')
     await db.exec("update meeting_role_assignments set taken_by_email='replacement@example.com' where role_id='tmod'")
     await identity('tmod@example.com')

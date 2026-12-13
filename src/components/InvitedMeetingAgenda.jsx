@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { getAgenda, syncAgendaWithRoleBoard } from '../lib/mockAgendaStore.js'
+import { useAgendaDetailsUpdates } from '../lib/useAgendaDetailsUpdates.js'
+import { getAgenda, mergeAgendaDetails, syncAgendaWithRoleBoard } from '../lib/mockAgendaStore.js'
 
 export default function InvitedMeetingAgenda({ meetingId, meeting }) {
   const [agenda, setAgenda] = useState(null)
@@ -10,6 +11,9 @@ export default function InvitedMeetingAgenda({ meetingId, meeting }) {
     getAgenda(meetingId).then(async(data)=>{const synced=data && meeting ? await syncAgendaWithRoleBoard(meetingId,data,{meeting,readOnly:true}) : data;if(active)setAgenda(synced)}).catch((err)=>{if(active)setError(err.message)}).finally(()=>{if(active)setLoading(false)})
     return ()=>{active=false}
   },[meetingId,meeting])
+  useAgendaDetailsUpdates(loading ? null : meetingId, (latest) => {
+    if (latest.meetingId === meetingId) setAgenda((current) => mergeAgendaDetails(current, latest))
+  })
   return <details className="mt-5 rounded-3xl border border-accent/30 bg-white p-5">
     <summary className="cursor-pointer font-semibold text-primary">View meeting agenda</summary>
     {loading ? <p className="mt-3 text-sm">Loading agenda…</p> : error ? <p role="alert" className="mt-3 text-sm text-red-700">{error}</p> : !agenda ? <p className="mt-3 text-sm text-ink/60">The agenda has not been prepared yet.</p> : <>

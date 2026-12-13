@@ -139,6 +139,8 @@ function fromRow(row) {
     venue: row.venue ?? '',
     meetingMode: row.meeting_mode ?? 'Offline',
     meetingLink: row.meeting_link ?? '',
+    vpeOverriddenFields: row.vpe_overridden_fields ?? [],
+    _detailsUpdatedAt: row.updated_at,
     _original: {
       theme: row.theme ?? '', wordOfDay: row.word_of_day ?? '', meaning: row.meaning ?? '',
       venue: row.venue ?? '', meetingMode: row.meeting_mode ?? 'Offline', meetingLink: row.meeting_link ?? '',
@@ -150,6 +152,20 @@ function fromRow(row) {
     updatedAt: row.updated_at,
     sentAt: row.sent_at,
     sentSnapshot: row.sent_snapshot,
+  }
+}
+
+// Keep locally synchronized schedule rows while refreshing their shared header.
+export function mergeAgendaDetails(agenda, latest) {
+  if (!agenda) return latest
+  if (agenda.meetingId !== latest.meetingId || agenda._detailsUpdatedAt >= latest._detailsUpdatedAt) return agenda
+  return {
+    ...agenda,
+    ...latest._original,
+    _original: latest._original,
+    _detailsUpdatedAt: latest._detailsUpdatedAt,
+    vpeOverriddenFields: latest.vpeOverriddenFields,
+    updatedAt: latest.updatedAt,
   }
 }
 
@@ -252,7 +268,7 @@ const TAGL_SEGMENT_SUBLABELS = {
 // that exists, so a meeting with 6 speakers gets 6 blocks and one with
 // 2 gets 2. Preserves any header fields (theme/word of day/meaning/
 // venue) already set by the VPE.
-export async function generateAgenda(meetingId, existingAgenda) {
+export async function generateAgenda(meetingId, existingAgenda, { reset = false } = {}) {
   const meeting = await getMeeting(meetingId)
   const configurations = await getClubConfigurations()
   const durations = agendaDurations(configurations.agendaDurations)
@@ -361,6 +377,12 @@ export async function generateAgenda(meetingId, existingAgenda) {
     updatedAt: new Date().toISOString(),
     sentAt: null,
     sentSnapshot: null,
+  }
+  if (!reset && !agenda._original) {
+    // If a role created the first row while Generate was running, these
+    // default values are not edits and must not overwrite its contribution.
+    const { theme, wordOfDay, meaning, venue, meetingMode, meetingLink } = agenda
+    agenda._original = { theme, wordOfDay, meaning, venue, meetingMode, meetingLink }
   }
   const saved = await persistAgenda(meetingId, agenda)
   logAction(`Agenda auto-generated from confirmed roles for ${meeting.dateLabel}`)
