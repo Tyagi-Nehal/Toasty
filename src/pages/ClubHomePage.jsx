@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react'
 import PublicNavbar from '../components/PublicNavbar.jsx'
+import PublicSignOutButton from '../components/PublicSignOutButton.jsx'
 import Footer from '../components/Footer.jsx'
 import JoinClubModal from '../components/JoinClubModal.jsx'
 import PhotoLightbox from '../components/PhotoLightbox.jsx'
@@ -30,6 +31,8 @@ const TINTS = [
   'bg-accent/30 text-primary',
   'bg-ink/10 text-ink',
 ]
+
+const heroActionClass = 'flex items-center gap-2 rounded-full bg-cream px-6 py-3 text-sm font-semibold text-primary shadow-md shadow-ink/10 transition hover:bg-white disabled:opacity-50'
 
 // "Our Story" and "Achievements" are both VPPR-authored, repeatable
 // photo + title + text blocks — same layout for both, per request.
@@ -184,7 +187,7 @@ export default function ClubHomePage() {
 
   return (
     <div className="min-h-screen bg-cream">
-      <PublicNavbar showMemberPageLinks />
+      <PublicNavbar showMemberPageLinks hideSignOut />
 
       {ackBanner && (
         <div className="mx-auto mt-4 flex max-w-6xl items-center justify-between gap-3 rounded-2xl bg-primary/10 px-4 py-3 text-sm font-medium text-primary sm:px-6">
@@ -224,13 +227,16 @@ export default function ClubHomePage() {
           </p>
 
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link
-              to={account ? account.status==='approved' ? '/dashboard' : '/invitations' : '/login'}
-              className="flex items-center gap-2 rounded-full bg-cream px-6 py-3 text-sm font-semibold text-primary shadow-md shadow-ink/10 transition hover:bg-white"
-            >
-              <LogIn size={18} />
-              {authLoading ? 'Loading…' : account ? account.status==='approved' ? 'My dashboard' : 'My invitations' : 'Login'}
-            </Link>
+            {authLoading ? (
+              <span role="status" className={heroActionClass}>Loading…</span>
+            ) : account ? (
+              <PublicSignOutButton className={heroActionClass} showIcon />
+            ) : (
+              <Link to="/login" className={heroActionClass}>
+                <LogIn size={18} aria-hidden="true" />
+                Login
+              </Link>
+            )}
             <button
               type="button"
               onClick={() => setIsJoinOpen(true)}

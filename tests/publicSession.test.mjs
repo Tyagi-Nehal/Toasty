@@ -17,7 +17,7 @@ const server=await createServer({configFile:false,cacheDir:'node_modules/.cache/
 after(async()=>{await server.close();delete globalThis.__publicSession})
 const {default:PublicNavbar}=await server.ssrLoadModule('/src/components/PublicNavbar.jsx')
 const {signOutAccount}=await server.ssrLoadModule('/src/lib/sessionActions.js')
-const render=()=>renderToStaticMarkup(createElement(MemoryRouter,null,createElement(PublicNavbar,{showClubLinks:true})))
+const render=(props={})=>renderToStaticMarkup(createElement(MemoryRouter,null,createElement(PublicNavbar,{showClubLinks:true,...props})))
 
 test('signed-in members and guests have invitations and sign-out on public pages, with no login prompt',()=>{
  for(const status of ['approved','guest']){
@@ -25,6 +25,10 @@ test('signed-in members and guests have invitations and sign-out on public pages
   const html=render()
   assert.match(html,/My invitations/);assert.match(html,/Sign out/);assert.doesNotMatch(html,/href="\/login"/)
   if(status==='approved')assert.match(html,/My dashboard/)
+  const clubNav=render({hideSignOut:true,showMemberPageLinks:true})
+  assert.doesNotMatch(clubNav,/Sign out/)
+  assert.match(clubNav,/My invitations/)
+  if(status==='approved')assert.match(clubNav,/My dashboard/)
  }
  globalThis.__publicSession.account=null
  assert.match(render(),/href="\/login"/);assert.doesNotMatch(render(),/Sign out/)

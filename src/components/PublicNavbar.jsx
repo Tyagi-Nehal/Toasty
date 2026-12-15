@@ -1,7 +1,7 @@
 import { useAuth } from '../lib/AuthContext.jsx'
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import Logo from './Logo.jsx'
+import PublicSignOutButton from './PublicSignOutButton.jsx'
 
 const memberPageLinks = [
   { to: '/mentors', label: 'Meet Our Mentors' },
@@ -18,15 +18,8 @@ const memberPageLinks = [
 // showMemberPageLinks is Club Home-only — these pages require a
 // signed-in member (same redirect-to-login behavior as before, just
 // relocated from cards at the bottom of the page).
-export default function PublicNavbar({ showClubLinks = false, showMemberPageLinks = false }) {
-  const { account, loading, signOut } = useAuth()
-  const navigate=useNavigate()
-  const [signingOut,setSigningOut]=useState(false)
-  const [error,setError]=useState('')
-  async function logout(){
-    setSigningOut(true);setError('')
-    try{await signOut();navigate('/')}catch(err){setError(err.message)}finally{setSigningOut(false)}
-  }
+export default function PublicNavbar({ showClubLinks = false, showMemberPageLinks = false, hideSignOut = false }) {
+  const { account, loading } = useAuth()
   return (
     <header className="sticky top-[var(--back-navigation-height,0px)] z-40 border-b border-accent/30 bg-cream/90 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
@@ -35,9 +28,8 @@ export default function PublicNavbar({ showClubLinks = false, showMemberPageLink
           {!loading && (account ? <>
             {account.status==='approved' && <Link to="/dashboard" className="text-sm font-semibold text-primary">My dashboard</Link>}
             <Link to="/invitations#invitations" className="text-sm font-semibold text-primary">My invitations</Link>
-            <button type="button" disabled={signingOut} onClick={logout} className="text-sm font-semibold text-ink/70 disabled:opacity-50">{signingOut?'Signing out…':'Sign out'}</button>
+            {!hideSignOut && <PublicSignOutButton className="text-sm font-semibold text-ink/70 disabled:opacity-50" />}
           </> : <Link to="/login" className="text-sm font-semibold text-primary">Sign in</Link>)}
-          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
           {showMemberPageLinks && (
             <>
               {/* Hardcoded to the one real club, same shortcut ClubHomePage
