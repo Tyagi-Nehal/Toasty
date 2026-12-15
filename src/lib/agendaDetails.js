@@ -19,6 +19,29 @@ export function isMeetingLink(value) {
   }
 }
 
+export function prepareAgendaForPrint(draft, saved) {
+  if (!saved || saved.meetingId !== draft.meetingId) {
+    throw new Error('Could not load the latest agenda. Try printing again.')
+  }
+
+  // Keep edits from this editor while fetching newer role-holder values
+  // for fields the VPE has not changed.
+  const agenda = { ...draft }
+  for (const [field, previous] of Object.entries(draft._original ?? {})) {
+    if (draft[field] === previous) agenda[field] = saved[field]
+  }
+  if (hasMeetingLink(agenda.meetingMode)) {
+    agenda.meetingLink = agenda.meetingLink?.trim()
+    if (!isMeetingLink(agenda.meetingLink)) {
+      throw new Error('Add a valid meeting link starting with https:// or http:// before printing this agenda.')
+    }
+  }
+  if (!agenda.theme?.trim() || !agenda.wordOfDay?.trim()) {
+    throw new Error('Fill in the Theme and Word of the Day before printing.')
+  }
+  return agenda
+}
+
 export function sortAgendaMeetings(meetings) {
   return [...meetings].sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999') || a.id - b.id)
 }

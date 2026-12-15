@@ -1,11 +1,12 @@
 import { getMeetingGuests, roleAssignees } from '../lib/meetingGuests.js'
 import { useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { Clock, History, Lock, Megaphone, Plus, Printer, RotateCcw, Send, Sparkles, Trash2, X } from 'lucide-react'
 import MemberLayout from '../components/MemberLayout.jsx'
 import CancelledMeetingNotice from '../components/CancelledMeetingNotice.jsx'
 import AgendaPrintView from '../components/AgendaPrintView.jsx'
 import MeetingModeFields from '../components/MeetingModeFields.jsx'
-import { defaultAgendaMeeting, sortAgendaMeetings } from '../lib/agendaDetails.js'
+import { defaultAgendaMeeting, prepareAgendaForPrint, sortAgendaMeetings } from '../lib/agendaDetails.js'
 import { useAgendaDetailsUpdates } from '../lib/useAgendaDetailsUpdates.js'
 import {
   addAgendaRow,
@@ -221,6 +222,9 @@ export default function AgendaEditorPage() {
   const [labelDraft, setLabelDraft] = useState('')
   const [savingLabel, setSavingLabel] = useState(false)
   const [saveError, setSaveError] = useState('')
+  const [printError, setPrintError] = useState('')
+  const [printAgenda, setPrintAgenda] = useState(null)
+  const [preparingPrint, setPreparingPrint] = useState(false)
   const saveTimerRef = useRef(null)
   const dirtyRef = useRef(false)
 
@@ -278,6 +282,7 @@ export default function AgendaEditorPage() {
     setAgenda(null)
     dirtyRef.current = false
     setSaveError('')
+    setPrintError('')
     getAgenda(activeMeetingId).then(async (loaded) => {
       if (cancelled) return
       if (!loaded) {
@@ -291,6 +296,12 @@ export default function AgendaEditorPage() {
     }).catch((err) => { if (!cancelled) setSaveError(err.message) })
     return () => { cancelled = true }
   }, [activeMeetingId])
+
+  useEffect(() => {
+    const clearPrintAgenda = () => setPrintAgenda(null)
+    window.addEventListener('afterprint', clearPrintAgenda)
+    return () => window.removeEventListener('afterprint', clearPrintAgenda)
+  }, [])
 
   useAgendaDetailsUpdates(activeMeetingId, (latest) => {
     if (dirtyRef.current || saving || latest.meetingId !== activeMeetingId) return
@@ -469,6 +480,22 @@ export default function AgendaEditorPage() {
 
   const orderedMeetings = sortAgendaMeetings(meetings)
 
+  async function handlePrint() {
+    setPreparingPrint(true)
+    setPrintError('')
+    try {
+      const saved = await getAgenda(activeMeetingId)
+      const prepared = prepareAgendaForPrint(agenda, saved)
+      // Commit the refreshed print layout before the browser snapshots it.
+      flushSync(() => setPrintAgenda(prepared))
+      window.print()
+    } catch (err) {
+      setPrintError(err.message || 'Could not prepare the agenda for printing.')
+    } finally {
+      setPreparingPrint(false)
+    }
+  }
+
   if (!activeMeeting) {
     return (
       <MemberLayout>
@@ -482,7 +509,7 @@ export default function AgendaEditorPage() {
   return (
     <MemberLayout>
       <div className="hidden print:block">
-        <AgendaPrintView agenda={agenda} meeting={activeMeeting} />
+        <AgendaPrintView agenda={printAgenda?.meetingId === activeMeetingId ? printAgenda : agenda} meeting={activeMeeting} />
       </div>
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10 print:hidden">
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -540,8 +567,8 @@ export default function AgendaEditorPage() {
             </button>
             <button
               type="button"
-              disabled={!agenda || !agenda.theme?.trim() || !agenda.wordOfDay?.trim()}
-              onClick={() => window.print()}
+              disabled={preparingPrint || saving || !agenda || !agenda.theme?.trim() || !agenda.wordOfDay?.trim()}
+              onClick={handlePrint}
               title={
                 agenda && (!agenda.theme?.trim() || !agenda.wordOfDay?.trim())
                   ? 'Fill in the Theme and Word of the Day before printing'
@@ -550,7 +577,7 @@ export default function AgendaEditorPage() {
               className="flex items-center gap-2 rounded-xl border border-accent/40 px-4 py-2.5 text-sm font-semibold text-ink/70 transition enabled:hover:border-primary enabled:hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
             >
               <Printer size={16} />
-              Print to PDF
+              {preparingPrint ? 'Preparing PDF…' : 'Print to PDF'}
             </button>
           </div>
         </div>
@@ -558,7 +585,7 @@ export default function AgendaEditorPage() {
         <div className="mt-6 max-w-md">
           <label htmlFor="agenda-meeting-date" className={headerLabelClass}>Meeting date</label>
           <select id="agenda-meeting-date" value={activeMeetingId} onChange={handleMeetingChange}
-            disabled={saving} className={headerInputClass}>
+            disabled={saving || preparingPrint} className={headerInputClass}>
             {orderedMeetings.map((m) => (
               <option key={m.id} value={m.id}>
                 {m.date ? new Date(`${m.date}T00:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) : 'Undated'} — {m.label}{m.cancelled ? ' · Cancelled' : ''}
@@ -567,6 +594,7 @@ export default function AgendaEditorPage() {
           </select>
         </div>
         {saveError && <p role="alert" className="mt-3 text-sm text-red-700">{saveError}</p>}
+        {printError && <p role="alert" className="mt-3 text-sm text-red-700">{printError}</p>}
 
         {activeMeeting.cancelled ? (
           <div className="mt-6">
