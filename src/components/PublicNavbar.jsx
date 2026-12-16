@@ -66,13 +66,13 @@ export default function PublicNavbar({ showClubLinks = false, showMemberPageLink
     <header ref={headerRef} className="sticky top-[var(--back-navigation-height,0px)] z-40 border-b border-accent/30 bg-cream/90 backdrop-blur print:hidden">
       <div className="relative mx-auto flex min-h-16 max-w-6xl flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 sm:px-6">
         {account ? <HeaderBackButton compact /> : <Logo />}
+        {showClubLinks && (
+          <Link to="/register-club"
+            className="rounded-full border border-primary px-3 py-2 text-xs font-semibold text-primary transition hover:bg-primary hover:text-cream sm:px-4 sm:text-sm">
+            Register your Club
+          </Link>
+        )}
         <div className="ml-auto flex items-center gap-2 sm:gap-3">
-          {showClubLinks && (
-            <Link to="/register-club"
-              className="rounded-full border border-primary px-3 py-2 text-xs font-semibold text-primary transition hover:bg-primary hover:text-cream sm:px-4 sm:text-sm">
-              Register your Club
-            </Link>
-          )}
           {account ? (
             <>
               <AccountMenu account={account} role={account.excomRoles?.length ? getDisplayRole(account) : undefined} />

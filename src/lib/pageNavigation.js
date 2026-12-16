@@ -13,6 +13,10 @@ export function memberNavSection(pathname, originatingTab) {
   return section
 }
 
+export function accountLandingPath(account) {
+  return account.status === 'approved' && account.clubId ? '/dashboard' : '/invitations'
+}
+
 const authPages = new Set(['/login', '/signup', '/founder-login'])
 
 export function pageFallback(pathname, account) {
@@ -98,7 +102,8 @@ export function previousAppLocation(history, currentKey, account) {
     // Older club section links added separate entries for each anchor.
     // The header Back button returns to the page that opened the club.
     if (current.pathname.startsWith('/club/') && entry.pathname === current.pathname) continue
-    // Approved members and guests are redirected away from authentication pages.
+    // Skip sign-in routes that would immediately redirect the current account.
+    if (account && entry.pathname === '/login') continue
     if (['approved', 'guest'].includes(account?.status) && authPages.has(entry.pathname)) continue
     return entry
   }

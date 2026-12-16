@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { pageFallback, previousAppLocation, readAppHistory, recordAppLocation, saveAppHistory } from '../src/lib/pageNavigation.js'
+import { accountLandingPath, pageFallback, previousAppLocation, readAppHistory, recordAppLocation, saveAppHistory } from '../src/lib/pageNavigation.js'
 
 const member = { status: 'approved', clubId: 'test-club', excomRoles: [] }
 const empty = () => ({ entries: [], index: -1 })
@@ -87,4 +87,12 @@ test('club sections retain the page that opened club home through a reload', () 
 
   history = recordAppLocation(reloaded, location('other-club', '/club/other-club'), 'PUSH', 3)
   assert.equal(previousAppLocation(history, 'other-club', member)?.key, 'mentors')
+})
+
+test('sign-in routes club members to Dashboard and accounts without a club dashboard to Invitations', () => {
+  assert.equal(accountLandingPath(member), '/dashboard')
+  assert.equal(accountLandingPath({ ...member, excomRoles: ['VPE', 'President'] }), '/dashboard')
+  assert.equal(accountLandingPath({ ...member, clubId: null }), '/invitations')
+  assert.equal(accountLandingPath({ status: 'guest', clubId: null }), '/invitations')
+  assert.equal(accountLandingPath({ status: 'pending', clubId: 'test-club' }), '/invitations')
 })

@@ -7,6 +7,7 @@ import { useAuth } from '../lib/AuthContext.jsx'
 import { getMyMeetingInvitations } from '../lib/meetingGuests.js'
 import { groupInvitationsByClub, invitedMeetingPath } from '../lib/invitationNavigation.js'
 import PublicNavbar from '../components/PublicNavbar.jsx'
+import PendingApprovalNotice from '../components/PendingApprovalNotice.jsx'
 
 export default function InvitationsPage() {
   const { account, loading: authLoading } = useAuth()
@@ -33,6 +34,7 @@ export default function InvitationsPage() {
     <PublicNavbar />
     <main id="invitations" className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
       <h1 className="text-2xl font-extrabold text-ink sm:text-3xl">Clubs that have invited you</h1>
+      {!authLoading && account?.status === 'pending' && <div className="mt-6 rounded-3xl border border-accent/30 bg-white p-5"><PendingApprovalNotice email={email} /></div>}
       {notifications.length > 0 && <section id="notifications" aria-label="Invited meeting notifications" className="mt-6 scroll-mt-24 rounded-3xl border border-accent/30 bg-white p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 font-bold text-ink"><Bell size={16} className="text-primary" />Notifications</h2>

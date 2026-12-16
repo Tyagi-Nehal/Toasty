@@ -6,6 +6,7 @@ import PendingApprovalNotice from '../components/PendingApprovalNotice.jsx'
 import { useAuth } from '../lib/AuthContext.jsx'
 import { supabase } from '../lib/supabaseClient.js'
 import { isFounderEmail } from '../lib/mockFounderAuth.js'
+import { accountLandingPath } from '../lib/pageNavigation.js'
 import { EXCOM_ROLES } from '../lib/mockExcomRegistry.js'
 
 const inputClass =
@@ -16,16 +17,17 @@ export default function SignUpPage() {
   const [appliedForExcom, setAppliedForExcom] = useState(false)
   const [requestedRole, setRequestedRole] = useState(EXCOM_ROLES[0])
   const [error, setError] = useState(null)
-  const { account } = useAuth()
+  const { account, loading } = useAuth()
   const navigate = useNavigate()
 
   useEffect(() => {
-    if (isFounderEmail(account?.email)) {
-      navigate('/founder-login')
-    } else if (account?.status === 'approved') {
-      navigate('/dashboard')
+    if (loading || !account) return
+    if (isFounderEmail(account.email)) {
+      navigate('/club-review', { replace: true })
+    } else if (account.status !== 'pending') {
+      navigate(accountLandingPath(account), { replace: true })
     }
-  }, [account, navigate])
+  }, [account, loading, navigate])
 
   // The typed name (not whatever name Google has on file) and, if
   // applying for ExCom, the chosen role are stashed in sessionStorage

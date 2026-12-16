@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import Avatar from './Avatar.jsx'
+import { accountLandingPath } from '../lib/pageNavigation.js'
 import PublicSignOutButton from './PublicSignOutButton.jsx'
 
 const optionClass = 'block rounded-lg px-3 py-2 text-sm text-ink hover:bg-cream focus-visible:outline-2 focus-visible:outline-primary'
@@ -14,7 +15,8 @@ export default function AccountMenu({ account, role, memberTab, invitedDashboard
   const trigger = useRef(null)
   const menuId = useId()
   const approved = account.status === 'approved'
-  const dashboard = approved ? '/dashboard' : invitedDashboard ?? '/invitations'
+  const landing = accountLandingPath(account)
+  const dashboard = landing === '/dashboard' ? landing : invitedDashboard ?? landing
   const canEditProfile = approved || account.status === 'guest'
 
   useEffect(() => {
