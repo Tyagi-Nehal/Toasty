@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { pageFallback, previousAppLocation, recordAppLocation } from '../src/lib/pageNavigation.js'
+import { pageFallback, previousAppLocation, readAppHistory, recordAppLocation, saveAppHistory } from '../src/lib/pageNavigation.js'
 
 const member = { status: 'approved', clubId: 'test-club', excomRoles: [] }
 const empty = () => ({ entries: [], index: -1 })
@@ -24,7 +24,7 @@ test('Back follows in-app pushes, replacements, browser Back/Forward, and a new 
   assert.equal(recordAppLocation(history, location('signup', '/signup'), 'PUSH'), history)
 })
 
-test('External arrivals, reloads, and authentication redirects cannot send Back outside Toasty or into sign-in loops', () => {
+test('External arrivals and authentication redirects cannot send Back outside Toasty or into sign-in loops', () => {
   let history = recordAppLocation(empty(), location('direct', '/roles'), 'POP')
   assert.equal(previousAppLocation(history, 'direct', member), null)
   history = recordAppLocation(history, location('unknown', '/agenda'), 'POP')
@@ -41,8 +41,35 @@ test('Direct links have useful club, registration, member, and officer parents',
   assert.equal(pageFallback('/register-president', member).to, '/register-club')
   assert.equal(pageFallback('/dashboard', member).to, '/club/test-club')
   assert.equal(pageFallback('/roles', member).to, '/dashboard')
+  assert.equal(pageFallback('/club/test-club', member).to, '/')
   assert.equal(pageFallback('/club/test-club', { ...member, status: 'pending' }).to, '/')
   for (const path of ['/attendance','/mom','/approvals','/renewals','/photo-upload','/poll-editor','/register-excom','/manage-pathways']) {
     assert.equal(pageFallback(path, member).to, '/excom-dashboard')
   }
+})
+
+test('a reload reuses the native history entry, including after Back and Forward', () => {
+  const data = new Map()
+  const storage = { getItem: (key) => data.get(key), setItem: (key, value) => data.set(key, value) }
+  let history = recordAppLocation(empty(), location('default', '/dashboard'), 'POP', 0)
+  history = recordAppLocation(history, location('agenda', '/agenda'), 'PUSH', 1)
+  history = recordAppLocation(history, location('roles', '/roles'), 'PUSH', 2)
+  saveAppHistory(storage, history)
+
+  const refreshed = recordAppLocation(readAppHistory(storage), location('roles', '/roles'), 'POP', 2)
+  assert.equal(previousAppLocation(refreshed, 'roles', member)?.pathname, '/agenda')
+  const back = recordAppLocation(refreshed, location('agenda', '/agenda'), 'POP', 1)
+  assert.equal(previousAppLocation(back, 'agenda', member)?.pathname, '/dashboard')
+  const forward = recordAppLocation(back, location('roles', '/roles'), 'POP', 2)
+  assert.equal(previousAppLocation(forward, 'roles', member)?.pathname, '/agenda')
+
+  const unrelated = recordAppLocation(readAppHistory(storage), location('roles', '/roles'), 'POP', 0)
+  assert.equal(previousAppLocation(unrelated, 'roles', member), null)
+  assert.deepEqual(readAppHistory({ getItem: () => '{' }), empty())
+})
+
+test('a gap in native browser history never uses the prior Toasty page as a browser Back target', () => {
+  let history = recordAppLocation(empty(), location('dashboard', '/dashboard'), 'POP', 0)
+  history = recordAppLocation(history, location('roles', '/roles'), 'PUSH', 2)
+  assert.equal(previousAppLocation(history, 'roles', member), null)
 })

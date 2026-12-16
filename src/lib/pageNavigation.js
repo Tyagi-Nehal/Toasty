@@ -26,35 +26,70 @@ export function pageFallback(pathname, account) {
     return { to: '/', label: 'home' }
   }
   if (pathname === '/dashboard') return clubHome ?? { to: '/', label: 'home' }
-  if (pathname.startsWith('/club/')) return approved
-    ? { to: '/dashboard', label: 'dashboard' } : { to: '/', label: 'home' }
+  if (pathname.startsWith('/club/')) return { to: '/', label: 'home' }
   if (approved && officerPages.has(pathname)) return { to: '/excom-dashboard', label: 'ExCom dashboard' }
   if (approved) return { to: '/dashboard', label: 'dashboard' }
   return clubHome ?? { to: '/', label: 'home' }
 }
 
-// Track only entries seen in this mounted app. A browser history length or
-// referrer alone cannot prove Back will stay inside Toasty. Reloads and external
-// arrivals therefore use a useful parent page instead of leaving the site.
-export function recordAppLocation(history, location, action) {
-  const entry = { key: location.key, pathname: location.pathname }
-  if (history.entries[history.index]?.key === entry.key) return history
+const appHistoryKey = 'toasty.app-history.v1'
+const maxHistoryEntries = 100
+
+export function readAppHistory(storage) {
+  try {
+    const saved = JSON.parse(storage?.getItem(appHistoryKey) ?? 'null')
+    if (Array.isArray(saved?.entries) && Number.isInteger(saved.index)
+      && saved.index >= 0 && saved.index < saved.entries.length
+      && saved.entries.every((entry) => typeof entry?.key === 'string'
+        && typeof entry.pathname === 'string' && Number.isInteger(entry.position))) {
+      return saved
+    }
+  } catch {
+    // Storage can be unavailable in private or embedded browsers.
+  }
+  return { entries: [], index: -1 }
+}
+
+export function saveAppHistory(storage, history) {
+  try {
+    storage?.setItem(appHistoryKey, JSON.stringify(history))
+  } catch {
+    // The in-memory history still works during this page visit.
+  }
+}
+
+// A router key identifies an entry across reloads. Its native position
+// confirms that a previous tracked entry is still one browser step away.
+export function recordAppLocation(history, location, action, position) {
+  const active = history.entries[history.index]
+  const entry = {
+    key: location.key,
+    pathname: location.pathname,
+    position: position ?? (active ? active.position + (action === 'PUSH' ? 1 : 0) : 0),
+  }
+  const matches = (candidate) => candidate?.key === entry.key && candidate.pathname === entry.pathname
+    && (position == null || candidate.position === position)
+  if (matches(active)) return history
   if (action === 'POP') {
-    const index = history.entries.findIndex((item) => item.key === entry.key)
+    const index = history.entries.findIndex(matches)
     return index < 0 ? { entries: [entry], index: 0 } : { ...history, index }
   }
-  if (action === 'REPLACE' && history.index >= 0) {
+  if (!active) return { entries: [entry], index: 0 }
+  if (action === 'REPLACE' && entry.position === active.position) {
     const entries = [...history.entries]
     entries[history.index] = entry
     return { entries, index: history.index }
   }
-  const entries = [...history.entries.slice(0, history.index + 1), entry]
+  if (action !== 'PUSH' || entry.position !== active.position + 1) return { entries: [entry], index: 0 }
+
+  const entries = [...history.entries.slice(0, history.index + 1), entry].slice(-maxHistoryEntries)
   return { entries, index: entries.length - 1 }
 }
 
 export function previousAppLocation(history, currentKey, account) {
-  if (history.entries[history.index]?.key !== currentKey) return null
+  const current = history.entries[history.index]
   const previous = history.entries[history.index - 1]
-  // Returning an approved member to a sign-in redirect creates a navigation loop.
-  return account?.status === 'approved' && authPages.has(previous?.pathname) ? null : previous ?? null
+  if (current?.key !== currentKey || !previous || previous.position !== current.position - 1) return null
+  // Approved members and guests are redirected away from authentication pages.
+  return ['approved', 'guest'].includes(account?.status) && authPages.has(previous.pathname) ? null : previous
 }

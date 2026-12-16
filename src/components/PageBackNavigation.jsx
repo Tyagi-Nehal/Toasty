@@ -1,26 +1,39 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useLayoutEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import { ArrowLeft, Home } from 'lucide-react'
 import { useAuth } from '../lib/AuthContext.jsx'
-import { pageFallback, previousAppLocation, recordAppLocation } from '../lib/pageNavigation.js'
+import { pageFallback, previousAppLocation, readAppHistory, recordAppLocation, saveAppHistory } from '../lib/pageNavigation.js'
 
 const BackContext = createContext(null)
+
+function sessionStorageForHistory() {
+  try {
+    return globalThis.sessionStorage
+  } catch {
+    return undefined
+  }
+}
 
 export function PageHistoryProvider({ children }) {
   const location = useLocation()
   const navigate = useNavigate()
   const action = useNavigationType()
   const { account } = useAuth()
-  const [history, setHistory] = useState({ entries: [], index: -1 })
+  const [savedHistory, setSavedHistory] = useState(() => readAppHistory(sessionStorageForHistory()))
+  const browserState = globalThis.window?.history.state
+  const routeKey = browserState?.key ?? 'default'
+  const position = routeKey === location.key && Number.isInteger(browserState?.idx) ? browserState.idx : undefined
+  const history = recordAppLocation(savedHistory, location, action, position)
 
-  useEffect(() => {
-    setHistory((previous) => recordAppLocation(previous, location, action))
-  }, [location, action])
+  useLayoutEffect(() => {
+    if (history === savedHistory) return
+    saveAppHistory(sessionStorageForHistory(), history)
+    setSavedHistory(history)
+  }, [history, savedHistory])
 
   const previous = previousAppLocation(history, location.key, account)
   const fallback = pageFallback(location.pathname, account)
   const back = location.pathname === '/' ? null : {
-    label: previous ? 'Back' : `Back to ${fallback.label}`,
     showHome: Boolean(previous) || fallback.to !== '/',
     go: () => previous ? navigate(-1) : navigate(fallback.to, { replace: true }),
   }
@@ -37,7 +50,7 @@ export function HeaderBackButton({ compact = false }) {
       <button type="button" onClick={back.go}
         className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-primary transition hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
         <ArrowLeft size={18} aria-hidden="true" />
-        <span className={compact ? 'sr-only sm:not-sr-only' : undefined}>{back.label}</span>
+        <span className={compact ? 'sr-only sm:not-sr-only' : undefined}>Back</span>
       </button>
     </nav>
   )
