@@ -88,8 +88,20 @@ export function recordAppLocation(history, location, action, position) {
 
 export function previousAppLocation(history, currentKey, account) {
   const current = history.entries[history.index]
-  const previous = history.entries[history.index - 1]
-  if (current?.key !== currentKey || !previous || previous.position !== current.position - 1) return null
-  // Approved members and guests are redirected away from authentication pages.
-  return ['approved', 'guest'].includes(account?.status) && authPages.has(previous.pathname) ? null : previous
+  if (current?.key !== currentKey) return null
+
+  let position = current.position
+  for (let i = history.index - 1; i >= 0; i -= 1) {
+    const entry = history.entries[i]
+    position -= 1
+    if (entry.position !== position) return null
+    // Older club section links added separate entries for each anchor.
+    // The header Back button returns to the page that opened the club.
+    if (current.pathname.startsWith('/club/') && entry.pathname === current.pathname) continue
+    // Approved members and guests are redirected away from authentication pages.
+    if (['approved', 'guest'].includes(account?.status) && authPages.has(entry.pathname)) continue
+    return entry
+  }
+
+  return null
 }

@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 
-export default function MemberNavigation({ links, activeTab, label = 'Member navigation' }) {
+export default function MemberNavigation({ links, activeTab, label = 'Member navigation', spread = false }) {
   const location = useLocation()
   const [compact, setCompact] = useState(false)
   const [openAt, setOpenAt] = useState(null)
@@ -23,7 +23,7 @@ export default function MemberNavigation({ links, activeTab, label = 'Member nav
     const pill = pillRef.current
 
     function update() {
-      setCompact(row.getBoundingClientRect().width > nav.clientWidth)
+      setCompact(spread ? row.scrollWidth > row.clientWidth : row.getBoundingClientRect().width > nav.clientWidth)
       const current = row.querySelector('[aria-current]')
       if (!current) {
         pill.style.visibility = 'hidden'
@@ -39,8 +39,9 @@ export default function MemberNavigation({ links, activeTab, label = 'Member nav
     const observer = new ResizeObserver(update)
     observer.observe(nav)
     observer.observe(row)
+    if (spread) row.querySelectorAll('a').forEach((link) => observer.observe(link))
     return () => observer.disconnect()
-  }, [activeTab])
+  }, [activeTab, spread])
 
   useEffect(() => {
     if (!compact) setOpenAt(null)
@@ -91,12 +92,12 @@ export default function MemberNavigation({ links, activeTab, label = 'Member nav
       <div ref={navRef} className="relative mx-4 py-3 sm:mx-6">
         <div className={compact ? 'pointer-events-none absolute inset-x-0 top-3 overflow-hidden opacity-0' : ''}>
           <div ref={rowRef} inert={compact} aria-hidden={compact || undefined}
-            className="relative flex w-max items-center gap-1.5 whitespace-nowrap">
+            className={`relative flex items-center gap-1.5 whitespace-nowrap ${spread ? 'w-full' : 'w-max'}`}>
             <span ref={pillRef} aria-hidden="true"
               className="invisible pointer-events-none absolute top-0 left-0 rounded-full border border-primary-dark bg-primary motion-safe:transition-[transform,width,height] motion-safe:duration-250 motion-safe:ease-out" />
-            {links.map(({ to, label, icon: Icon }) => (
-              <Link key={to} to={to} aria-current={currentPage(to)}
-                className={`relative flex shrink-0 items-center gap-2 rounded-full px-3.5 py-2.5 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${to === activeTab ? 'text-cream' : 'text-ink/60 hover:bg-white hover:text-ink'}`}>
+            {links.map(({ to, label, icon: Icon, replace }) => (
+              <Link key={to} to={to} replace={replace} aria-current={currentPage(to)}
+                className={`relative flex shrink-0 items-center gap-2 rounded-full px-3.5 py-2.5 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${spread ? 'min-w-max flex-1 justify-center' : ''} ${to === activeTab ? 'text-cream' : 'text-ink/60 hover:bg-white hover:text-ink'}`}>
                 <Icon size={17} aria-hidden="true" className="shrink-0" />
                 {label}
               </Link>
@@ -108,7 +109,7 @@ export default function MemberNavigation({ links, activeTab, label = 'Member nav
           <>
             <button ref={triggerRef} type="button" aria-expanded={open} aria-controls={menuId}
               onClick={() => setOpenAt(open ? null : location.key)}
-              className={`flex min-h-11 w-full items-center gap-3 rounded-xl border px-3 py-1.5 text-left text-sm font-semibold text-ink shadow-sm shadow-primary/10 hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:max-w-xs ${open ? 'border-primary bg-primary/10' : 'border-primary/40 bg-white'}`}>
+              className={`flex min-h-11 w-full items-center gap-3 rounded-xl border px-3 py-1.5 text-left text-sm font-semibold text-ink shadow-sm shadow-primary/10 hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${spread ? '' : 'sm:max-w-xs'} ${open ? 'border-primary bg-primary/10' : 'border-primary/40 bg-white'}`}>
               {SelectedIcon && <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
                 <SelectedIcon size={17} aria-hidden="true" />
               </span>}
@@ -117,15 +118,15 @@ export default function MemberNavigation({ links, activeTab, label = 'Member nav
               <ChevronDown size={18} aria-hidden="true" className={`shrink-0 text-primary motion-safe:transition-transform ${open ? 'rotate-180' : ''}`} />
             </button>
             <div id={menuId} hidden={!open}
-              className="absolute inset-x-0 z-30 mt-2 overflow-hidden rounded-2xl border border-accent/40 bg-cream shadow-lg shadow-ink/15 sm:max-w-xs">
+              className={`absolute inset-x-0 z-30 mt-2 overflow-hidden rounded-2xl border border-accent/40 bg-cream shadow-lg shadow-ink/15 ${spread ? '' : 'sm:max-w-xs'}`}>
               <div ref={optionsRef} onScroll={updateScrollHint}
                 className="max-h-[min(55dvh,30rem)] overflow-y-auto overscroll-contain [scrollbar-color:var(--color-primary)_transparent]">
                 <ul className="space-y-1 p-2">
-                  {links.map(({ to, label, icon: Icon }) => {
+                  {links.map(({ to, label, icon: Icon, replace }) => {
                     const active = to === activeTab
                     return (
                       <li key={to}>
-                        <Link to={to} aria-current={currentPage(to)} onClick={() => {
+                        <Link to={to} replace={replace} aria-current={currentPage(to)} onClick={() => {
                             setOpenAt(null)
                             triggerRef.current?.focus()
                           }}

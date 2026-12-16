@@ -32,10 +32,11 @@ export function PageHistoryProvider({ children }) {
   }, [history, savedHistory])
 
   const previous = previousAppLocation(history, location.key, account)
+  const current = history.entries[history.index]
   const fallback = pageFallback(location.pathname, account)
   const back = location.pathname === '/' ? null : {
     showHome: Boolean(previous) || fallback.to !== '/',
-    go: () => previous ? navigate(-1) : navigate(fallback.to, { replace: true }),
+    go: () => previous ? navigate(previous.position - current.position) : navigate(fallback.to, { replace: true }),
   }
 
   return <BackContext.Provider value={back}>{children}</BackContext.Provider>

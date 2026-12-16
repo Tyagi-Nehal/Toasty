@@ -31,6 +31,7 @@ test('public navigation puts account actions in one menu and keeps club sections
   const clubNav = html.split('aria-label="Club navigation"')[1]
   assert.match(clubNav, /Our Story.*Achievements.*Meet Our Mentors.*Meet Our ExCom/)
   assert.match(clubNav, /href="\/club\/test-club#mentors".*href="\/club\/test-club#excom"/)
+  assert.match(clubNav, /w-full.*min-w-max flex-1 justify-center/)
   assert.doesNotMatch(clubNav, /My invitations|My dashboard|Log out|Past ExCom/)
  }
  globalThis.__publicSession.account = null

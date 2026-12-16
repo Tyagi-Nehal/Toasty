@@ -73,3 +73,18 @@ test('a gap in native browser history never uses the prior Toasty page as a brow
   history = recordAppLocation(history, location('roles', '/roles'), 'PUSH', 2)
   assert.equal(previousAppLocation(history, 'roles', member), null)
 })
+
+test('club sections retain the page that opened club home through a reload', () => {
+  const club = '/club/test-club'
+  let history = recordAppLocation(empty(), location('home', '/'), 'POP', 0)
+  history = recordAppLocation(history, location('club', club), 'PUSH', 1)
+  history = recordAppLocation(history, location('story', club), 'PUSH', 2)
+  history = recordAppLocation(history, location('mentors', club), 'REPLACE', 2)
+  const reloaded = recordAppLocation(JSON.parse(JSON.stringify(history)), location('mentors', club), 'POP', 2)
+  const previous = previousAppLocation(reloaded, 'mentors', member)
+  assert.equal(previous?.pathname, '/')
+  assert.equal(previous?.position, 0)
+
+  history = recordAppLocation(reloaded, location('other-club', '/club/other-club'), 'PUSH', 3)
+  assert.equal(previousAppLocation(history, 'other-club', member)?.key, 'mentors')
+})

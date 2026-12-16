@@ -17,10 +17,10 @@ const sectionLinks = [
 
 export default function PublicNavbar({ showClubLinks = false, showMemberPageLinks = false }) {
   const { account, loading } = useAuth()
-  const { pathname, hash } = useLocation()
+  const { pathname, search, hash } = useLocation()
   const headerRef = useRef(null)
   const [visibleSection, setVisibleSection] = useState(hash.slice(1))
-  const links = sectionLinks.map(({ id, ...link }) => ({ ...link, to: `${pathname}#${id}` }))
+  const links = sectionLinks.map(({ id, ...link }) => ({ ...link, to: `${pathname}${search}#${id}`, replace: true }))
 
   useLayoutEffect(() => {
     if (!showMemberPageLinks) return
@@ -83,8 +83,9 @@ export default function PublicNavbar({ showClubLinks = false, showMemberPageLink
       </div>
       {showMemberPageLinks && <MemberNavigation
         label="Club navigation"
+        spread
         links={links}
-        activeTab={visibleSection && `${pathname}#${visibleSection}`}
+        activeTab={visibleSection && `${pathname}${search}#${visibleSection}`}
       />}
     </header>
   )
