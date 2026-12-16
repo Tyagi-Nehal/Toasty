@@ -10,11 +10,11 @@ import SignUpPage from './pages/SignUpPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 import MemberDashboard from './pages/MemberDashboard.jsx'
 import RoleSelectionPage from './pages/RoleSelectionPage.jsx'
-import AgendaPage from './pages/AgendaPage.jsx'
+import AgendaPage, { AgendaPageSkeleton } from './pages/AgendaPage.jsx'
 import VotingPollPage from './pages/VotingPollPage.jsx'
 import AttendancePage from './pages/AttendancePage.jsx'
 import MOMPage from './pages/MOMPage.jsx'
-import MinutesPage from './pages/MinutesPage.jsx'
+import MinutesPage, { MinutesPageSkeleton } from './pages/MinutesPage.jsx'
 import AttendanceLogPage from './pages/AttendanceLogPage.jsx'
 import PhotoMemoriesPage from './pages/PhotoMemoriesPage.jsx'
 import ProfilePage from './pages/ProfilePage.jsx'
@@ -122,7 +122,7 @@ function App() {
       <Route
         path="/agenda"
         element={
-          <RequireApprovedAccount>
+          <RequireApprovedAccount fallback={<AgendaPageSkeleton />}>
             <AgendaPage />
           </RequireApprovedAccount>
         }
@@ -154,7 +154,7 @@ function App() {
       <Route
         path="/minutes"
         element={
-          <RequireApprovedAccount>
+          <RequireApprovedAccount fallback={<MinutesPageSkeleton />}>
             <MinutesPage />
           </RequireApprovedAccount>
         }

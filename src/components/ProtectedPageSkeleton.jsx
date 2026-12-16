@@ -4,9 +4,7 @@ import LoadingSkeleton from './LoadingSkeleton.jsx'
 const pageLayouts = {
   '/dashboard': ['dashboard', 'max-w-6xl'],
   '/roles': ['meeting-table', 'max-w-4xl'],
-  '/agenda': ['minutes', 'max-w-4xl'],
   '/poll': ['form', 'max-w-md'],
-  '/minutes': ['minutes', 'max-w-3xl'],
   '/attendance-log': ['meeting-table', 'max-w-2xl'],
   '/photos': ['photos', 'max-w-6xl'],
   '/achievements': ['awards', 'max-w-3xl'],
