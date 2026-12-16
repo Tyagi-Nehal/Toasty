@@ -14,7 +14,6 @@ import {
   Users,
   X,
 } from 'lucide-react'
-import PublicNavbar from '../components/PublicNavbar.jsx'
 import Footer from '../components/Footer.jsx'
 import { isFounderEmail } from '../lib/mockFounderAuth.js'
 import { useAuth } from '../lib/AuthContext.jsx'
@@ -62,8 +61,8 @@ export default function ClubReviewPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-cream">
-        <p className="text-sm text-ink/50">Loading...</p>
+      <div className="min-h-screen bg-cream">
+        <p className="px-4 py-10 text-center text-sm text-ink/50">Loading...</p>
       </div>
     )
   }
@@ -109,8 +108,6 @@ export default function ClubReviewPage() {
 
   return (
     <div className="min-h-screen bg-cream">
-      <PublicNavbar />
-
       <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
         <div className="mb-6 flex items-center justify-between rounded-xl border border-accent/30 bg-white px-4 py-2.5 text-sm text-ink/60">
           <span>

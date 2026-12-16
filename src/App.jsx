@@ -47,7 +47,8 @@ import ExcomDeductionsPage from './pages/ExcomDeductionsPage.jsx'
 import PublicPollPage from './pages/PublicPollPage.jsx'
 import PathwaysPage from './pages/PathwaysPage.jsx'
 import NavigationScroll from './components/NavigationScroll.jsx'
-import PageBackNavigation from './components/PageBackNavigation.jsx'
+import PageBackNavigation, { PageHistoryProvider } from './components/PageBackNavigation.jsx'
+import PublicNavbar from './components/PublicNavbar.jsx'
 
 import { MemberShell } from './components/MemberLayout.jsx'
 import { useAuth } from './lib/AuthContext.jsx'
@@ -59,16 +60,26 @@ const memberPaths = new Set([
   ...officerPages,
 ])
 
+const routesWithPublicHeader = new Set([
+  '/', '/club', '/mentors', '/excom', '/past-excom', '/register-club',
+  '/register-president', '/invitations', '/invited-meetings',
+])
+
 function App() {
   const { pathname } = useLocation()
   const { account, loading } = useAuth()
   const routeSection = '/' + pathname.split('/')[1]
   const memberPage = memberPaths.has(routeSection) && (account?.status === 'approved' || (loading && routeSection !== '/profile'))
   const Layout = memberPage ? MemberShell : Fragment
+  const signedIn = Boolean(account)
+  const hasOwnHeader = memberPage || routesWithPublicHeader.has(routeSection)
+    || (routeSection === '/profile' && account?.status === 'guest')
   return (
-    <div style={{ '--back-navigation-height': pathname === '/' ? '0px' : '61px' }}>
+    <PageHistoryProvider>
+      <div style={{ '--back-navigation-height': signedIn || pathname === '/' ? '0px' : '61px' }}>
     <NavigationScroll />
-    <PageBackNavigation />
+    {!signedIn && <PageBackNavigation />}
+    {signedIn && !hasOwnHeader && <PublicNavbar />}
     <CompleteProfilePrompt />
     <Layout>
     <Routes>
@@ -284,7 +295,8 @@ function App() {
       <Route path="*" element={<ComingSoon label="Page" />} />
     </Routes>
     </Layout>
-    </div>
+      </div>
+    </PageHistoryProvider>
   )
 }
 

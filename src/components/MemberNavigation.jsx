@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 
-export default function MemberNavigation({ links, activeTab }) {
+export default function MemberNavigation({ links, activeTab, label = 'Member navigation' }) {
   const location = useLocation()
   const [compact, setCompact] = useState(false)
   const [openAt, setOpenAt] = useState(null)
@@ -23,7 +23,10 @@ export default function MemberNavigation({ links, activeTab }) {
     function update() {
       setCompact(row.getBoundingClientRect().width > nav.clientWidth)
       const current = row.querySelector('[aria-current]')
-      if (!current) return
+      if (!current) {
+        pill.style.visibility = 'hidden'
+        return
+      }
       pill.style.transform = `translate3d(${current.offsetLeft}px, ${current.offsetTop}px, 0)`
       pill.style.width = `${current.offsetWidth}px`
       pill.style.height = `${current.offsetHeight}px`
@@ -59,7 +62,7 @@ export default function MemberNavigation({ links, activeTab }) {
   }
 
   return (
-    <nav aria-label="Member navigation" className="mx-auto max-w-6xl border-t border-accent/20"
+    <nav aria-label={label} className="mx-auto max-w-6xl border-t border-accent/20"
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || !open) return
         event.preventDefault()
@@ -72,8 +75,8 @@ export default function MemberNavigation({ links, activeTab }) {
             className="relative flex w-max items-center gap-1.5 whitespace-nowrap">
             <span ref={pillRef} aria-hidden="true"
               className="invisible pointer-events-none absolute top-0 left-0 rounded-full border border-primary-dark bg-primary motion-safe:transition-[transform,width,height] motion-safe:duration-250 motion-safe:ease-out" />
-            {links.map(({ to, label, icon: Icon }) => (
-              <Link key={to} to={to} aria-current={currentPage(to)}
+            {links.map(({ to, label, icon: Icon, state }) => (
+              <Link key={to} to={to} state={state} aria-current={currentPage(to)}
                 className={`relative flex shrink-0 items-center gap-2 rounded-full px-3.5 py-2.5 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${to === activeTab ? 'text-cream' : 'text-ink/60 hover:bg-white hover:text-ink'}`}>
                 <Icon size={17} aria-hidden="true" className="shrink-0" />
                 {label}
@@ -96,11 +99,11 @@ export default function MemberNavigation({ links, activeTab }) {
             </button>
             <ul id={menuId} hidden={!open}
               className="absolute inset-x-0 z-30 mt-2 max-h-[min(55dvh,30rem)] space-y-1 overflow-y-auto overscroll-contain rounded-2xl border border-accent/40 bg-cream p-2 shadow-lg shadow-ink/15 sm:max-w-xs">
-              {links.map(({ to, label, icon: Icon }) => {
+              {links.map(({ to, label, icon: Icon, state }) => {
                 const active = to === activeTab
                 return (
                   <li key={to}>
-                    <Link to={to} aria-current={currentPage(to)} onClick={() => {
+                    <Link to={to} state={state} aria-current={currentPage(to)} onClick={() => {
                         setOpenAt(null)
                         triggerRef.current?.focus()
                       }}

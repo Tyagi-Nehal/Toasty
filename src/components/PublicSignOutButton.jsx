@@ -26,7 +26,7 @@ export default function PublicSignOutButton({ className, showIcon = false }) {
     <>
       <button type="button" disabled={signingOut} onClick={handleSignOut} className={className}>
         {showIcon && <LogOut size={18} aria-hidden="true" />}
-        {signingOut ? 'Signing out…' : 'Sign out'}
+        {signingOut ? 'Logging out…' : 'Log out'}
       </button>
       {error && <p role="alert" className="rounded-lg bg-cream px-3 py-2 text-sm text-red-700">{error}</p>}
     </>

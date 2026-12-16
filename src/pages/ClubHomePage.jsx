@@ -1,6 +1,6 @@
 import { useAuth } from '../lib/AuthContext.jsx'
 import { useEffect, useState } from 'react'
-import { Link, useLocation, useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import {
   Calendar,
   CalendarDays,
@@ -13,7 +13,6 @@ import {
   X,
 } from 'lucide-react'
 import PublicNavbar from '../components/PublicNavbar.jsx'
-import PublicSignOutButton from '../components/PublicSignOutButton.jsx'
 import Footer from '../components/Footer.jsx'
 import JoinClubModal from '../components/JoinClubModal.jsx'
 import PhotoLightbox from '../components/PhotoLightbox.jsx'
@@ -38,7 +37,7 @@ const heroActionClass = 'flex items-center gap-2 rounded-full bg-cream px-6 py-3
 // photo + title + text blocks — same layout for both, per request.
 function ContentBlockSection({ id, title, blocks, emptyMessage, onPhotoClick }) {
   return (
-    <section id={id} className="mx-auto max-w-6xl scroll-mt-20 px-4 pb-14 sm:px-6">
+    <section id={id} className="mx-auto max-w-6xl scroll-mt-[var(--club-anchor-offset,9rem)] px-4 pb-14 sm:px-6">
       <h2 className="text-2xl font-bold text-ink sm:text-3xl">{title}</h2>
 
       {blocks.length === 0 ? (
@@ -105,7 +104,6 @@ function ContentBlockSection({ id, title, blocks, emptyMessage, onPhotoClick }) 
 export default function ClubHomePage() {
   const { account, loading:authLoading }=useAuth()
   const { clubId } = useParams()
-  const location = useLocation()
   const [isJoinOpen, setIsJoinOpen] = useState(false)
   const [ackBanner, setAckBanner] = useState(null)
   // undefined = still loading, null = confirmed not found, object = found
@@ -131,16 +129,6 @@ export default function ClubHomePage() {
     getContentBlocks('achievements', clubId).then(setAchievementBlocks)
   }, [clubId])
 
-  // React Router doesn't scroll to the URL hash on its own (that's a native
-  // full-page-load behavior), and the sections it targets render async
-  // (club fetch + content blocks) — so re-run this once everything the
-  // hash could point at has actually mounted, not just on first paint.
-  useEffect(() => {
-    if (!location.hash || !club) return
-    const el = document.querySelector(location.hash)
-    el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }, [location.hash, club, storyBlocks, achievementBlocks])
-
   function dismissBanner() {
     dismissMyAcknowledgment()
     setAckBanner(null)
@@ -148,26 +136,30 @@ export default function ClubHomePage() {
 
   if (club === undefined) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-cream">
-        <p className="text-sm text-ink/50">Loading club...</p>
+      <div className="min-h-screen bg-cream">
+        <PublicNavbar showMemberPageLinks />
+        <p className="px-4 py-10 text-center text-sm text-ink/50">Loading club...</p>
       </div>
     )
   }
 
   if (!club) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-cream px-4 text-center">
-        <h1 className="text-2xl font-bold text-ink">Club not found</h1>
-        <p className="max-w-sm text-sm text-ink/60">
-          We couldn't find a club with that name. Try searching again from
-          the home page.
-        </p>
-        <Link
-          to="/"
-          className="rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-cream shadow-md shadow-primary/20 transition hover:bg-primary-dark"
-        >
-          Back to home
-        </Link>
+      <div className="min-h-screen bg-cream">
+        <PublicNavbar />
+        <div className="flex flex-col items-center gap-4 px-4 py-10 text-center">
+          <h1 className="text-2xl font-bold text-ink">Club not found</h1>
+          <p className="max-w-sm text-sm text-ink/60">
+            We couldn't find a club with that name. Try searching again from
+            the home page.
+          </p>
+          <Link
+            to="/"
+            className="rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-cream shadow-md shadow-primary/20 transition hover:bg-primary-dark"
+          >
+            Back to home
+          </Link>
+        </div>
       </div>
     )
   }
@@ -187,7 +179,7 @@ export default function ClubHomePage() {
 
   return (
     <div className="min-h-screen bg-cream">
-      <PublicNavbar showMemberPageLinks hideSignOut />
+      <PublicNavbar showMemberPageLinks />
 
       {ackBanner && (
         <div className="mx-auto mt-4 flex max-w-6xl items-center justify-between gap-3 rounded-2xl bg-primary/10 px-4 py-3 text-sm font-medium text-primary sm:px-6">
@@ -227,11 +219,7 @@ export default function ClubHomePage() {
           </p>
 
           <div className="mt-8 flex flex-wrap gap-3">
-            {authLoading ? (
-              <span role="status" className={heroActionClass}>Loading…</span>
-            ) : account ? (
-              <PublicSignOutButton className={heroActionClass} showIcon />
-            ) : (
+            {!authLoading && !account && (
               <Link to="/login" className={heroActionClass}>
                 <LogIn size={18} aria-hidden="true" />
                 Login

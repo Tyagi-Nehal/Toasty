@@ -1,12 +1,11 @@
 import { useAuth } from '../lib/AuthContext.jsx'
 import { useInvitation } from '../lib/InvitationContext.jsx'
 import { createContext, useContext, useState } from 'react'
-import { Link, useNavigate, useLocation } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import {
   Bell,
   Building2,
   ChevronDown,
-  LogOut,
   LayoutDashboard,
   ClipboardList,
   CalendarDays,
@@ -18,7 +17,8 @@ import {
 } from 'lucide-react'
 import Logo from './Logo.jsx'
 import MemberNavigation from './MemberNavigation.jsx'
-import Avatar from './Avatar.jsx'
+import AccountMenu from './AccountMenu.jsx'
+import { HeaderBackButton } from './PageBackNavigation.jsx'
 import { getAccount, hasExcomRole, getDisplayRole, switchActiveClub } from '../lib/mockAuth.js'
 import { useMemberNotifications } from '../lib/useMemberNotifications.js'
 import { memberNavSection } from '../lib/pageNavigation.js'
@@ -133,12 +133,10 @@ export default function MemberLayout(props) {
 }
 
 function MemberLayoutFrame({ children, guestMeeting = null, notificationsFeed }) {
-  const {signOut}=useAuth()
+  const { account: signedInAccount } = useAuth()
   const invitation=useInvitation()
   guestMeeting=invitation?.meetingId ?? guestMeeting
-  const [menuOpen, setMenuOpen] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
-  const navigate = useNavigate()
   const location = useLocation()
   const account = getAccount()
   const ownFeed = useMemberNotifications({
@@ -170,11 +168,6 @@ function MemberLayoutFrame({ children, guestMeeting = null, notificationsFeed })
       : guestMeeting ? location.pathname : memberNavSection(location.pathname, location.state?.memberTab)
   const activeTab = navLinks.find(({ to }) => to === currentTab)?.to ?? navLinks[0]?.to
 
-  async function handleLogout() {
-    await signOut()
-    navigate('/')
-  }
-
   function toggleNotifications() {
     if (!notifOpen) refreshLocal()
     setNotifOpen((v) => !v)
@@ -183,13 +176,10 @@ function MemberLayoutFrame({ children, guestMeeting = null, notificationsFeed })
   return (
     <div className="min-h-screen bg-cream">
       <header className="sticky top-[var(--back-navigation-height,0px)] z-40 border-b border-accent/30 bg-cream/90 backdrop-blur print:hidden">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex min-w-0 flex-wrap items-center gap-3">
-            <Logo to={clubHomeLink} />
-            {!guestMeeting && account?.presidentClubs?.length > 1 && <ClubSwitcher account={account} />}
-          </div>
-
-          <div className="relative ml-auto flex shrink-0 items-center gap-3">
+        <div className="relative mx-auto flex max-w-6xl flex-wrap items-center gap-x-2 gap-y-1 px-4 py-3 sm:gap-x-3 sm:px-6">
+          {signedInAccount && <HeaderBackButton compact />}
+          {!guestMeeting && account?.presidentClubs?.length > 1 && <ClubSwitcher account={account} />}
+          <div className="ml-auto flex items-center gap-2 sm:gap-3">
             <div>
               <button
                 type="button"
@@ -208,7 +198,7 @@ function MemberLayoutFrame({ children, guestMeeting = null, notificationsFeed })
               {notifOpen && (
                 <>
                   <div className="fixed inset-0 z-10" onClick={() => setNotifOpen(false)} />
-                  <div className="absolute right-0 z-20 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-accent/30 bg-white p-2 shadow-lg">
+                  <div className="absolute right-4 top-full z-20 mt-1 w-80 sm:right-6 max-w-[calc(100vw-2rem)] rounded-2xl border border-accent/30 bg-white p-2 shadow-lg">
                     <div className="flex items-center justify-between px-2.5 py-1.5">
                       <p className="text-sm font-semibold text-ink">Notifications</p>
                       {unreadCount > 0 && (
@@ -271,63 +261,13 @@ function MemberLayoutFrame({ children, guestMeeting = null, notificationsFeed })
               )}
             </div>
 
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setMenuOpen((v) => !v)}
-                aria-label="Account menu"
-                className="flex items-center gap-1.5 rounded-full py-1 pl-1 pr-2 transition hover:bg-white"
-              >
-                <Avatar name={account?.name ?? 'Member'} size={32} />
-                <span className="hidden items-center gap-1.5 sm:flex">
-                  <span className="max-w-28 truncate text-sm font-medium text-ink">
-                    {account?.name?.split(' ')[0] ?? 'Member'}
-                  </span>
-                  {isExcomMember && (
-                    <span className="rounded-full bg-accent/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
-                      {getDisplayRole(account)}
-                    </span>
-                  )}
-                </span>
-                <ChevronDown size={14} className="text-ink/40" />
-              </button>
-
-              {menuOpen && (
-                <>
-                  <div
-                    className="fixed inset-0 z-10"
-                    onClick={() => setMenuOpen(false)}
-                  />
-                  <div className="absolute right-0 z-20 mt-2 w-48 rounded-xl border border-accent/30 bg-white p-1.5 shadow-lg">
-                    <Link to="/invitations" onClick={()=>setMenuOpen(false)} className="block rounded-lg px-3 py-2 text-sm text-ink hover:bg-cream">My invitations</Link>
-                    <Link
-                      to="/profile"
-                      state={{ memberTab: activeTab }}
-                      onClick={() => setMenuOpen(false)}
-                      className="block rounded-lg px-3 py-2 text-sm text-ink hover:bg-cream"
-                    >
-                      My Profile
-                    </Link>
-                    {!guestMeeting && <Link
-                      to="/feedback"
-                      state={{ memberTab: activeTab }}
-                      onClick={() => setMenuOpen(false)}
-                      className="block rounded-lg px-3 py-2 text-sm text-ink hover:bg-cream"
-                    >
-                      Feedback
-                    </Link>}
-                    <button
-                      type="button"
-                      onClick={handleLogout}
-                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50"
-                    >
-                      <LogOut size={14} />
-                      Log out
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
+            {signedInAccount && <AccountMenu
+              account={signedInAccount}
+              role={isExcomMember ? getDisplayRole(account) : undefined}
+              memberTab={activeTab}
+              invitedDashboard={invitation?.path(invitation.meetingId, 'dashboard')}
+            />}
+            <Logo to={clubHomeLink} />
           </div>
         </div>
 

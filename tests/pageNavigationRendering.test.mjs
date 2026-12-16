@@ -64,6 +64,10 @@ for (const role of roles) {
       const html = renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: [path] }, createElement(App)))
       if (path === '/') continue
       assert.match(html, /aria-label="Back navigation"/, `${role}: ${path}`)
+      if (account) {
+        assert.equal((html.match(/aria-label="Back navigation"/g) ?? []).length, 1, `${role}: ${path}`)
+        assert.match(html, /<header[^>]*>(?:(?!<\/header>).)*aria-label="Back navigation"/s, `${role}: ${path}`)
+      }
       assert.match(html, /Back to (home|dashboard|club home|club registration|ExCom dashboard|Club Configurations|My invitations)/, `${role}: ${path}`)
     }
   })

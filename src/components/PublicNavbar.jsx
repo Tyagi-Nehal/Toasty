@@ -1,74 +1,100 @@
+import { useLayoutEffect, useRef, useState } from 'react'
+import { BookOpen, History, LayoutGrid, Trophy, Users } from 'lucide-react'
+import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../lib/AuthContext.jsx'
-import { Link } from 'react-router-dom'
+import { getDisplayRole } from '../lib/mockAuth.js'
+import AccountMenu from './AccountMenu.jsx'
 import Logo from './Logo.jsx'
-import PublicSignOutButton from './PublicSignOutButton.jsx'
+import MemberNavigation from './MemberNavigation.jsx'
+import { HeaderBackButton } from './PageBackNavigation.jsx'
 
-const memberPageLinks = [
-  { to: '/mentors', label: 'Meet Our Mentors' },
-  { to: '/excom', label: 'Meet Our ExCom' },
-  { to: '/past-excom', label: 'Meet Our Past ExCom' },
+const defaultClub = '/club/mahe-bengaluru-toastmasters-club'
+const sectionLinks = [
+  { id: 'our-story', label: 'Our Story', icon: BookOpen },
+  { id: 'achievements', label: 'Achievements', icon: Trophy },
+]
+const pageLinks = [
+  { to: '/mentors', label: 'Meet Our Mentors', icon: Users },
+  { to: '/excom', label: 'Meet Our ExCom', icon: LayoutGrid },
+  { to: '/past-excom', label: 'Meet Our Past ExCom', icon: History },
 ]
 
-// "Register your Club" only makes sense on the landing page itself —
-// every other public page (Club Home, Register Club, Register
-// President, Club Review) reuses this navbar but hides it via
-// showClubLinks. (A "Find your club" nav link used to sit next to it,
-// but it pointed at a mismatched anchor id and duplicated the hero's
-// own "Find Your Club" button, so it's gone rather than fixed.)
-// showMemberPageLinks is Club Home-only — these pages require a
-// signed-in member (same redirect-to-login behavior as before, just
-// relocated from cards at the bottom of the page).
-export default function PublicNavbar({ showClubLinks = false, showMemberPageLinks = false, hideSignOut = false }) {
+export default function PublicNavbar({ showClubLinks = false, showMemberPageLinks = false }) {
   const { account, loading } = useAuth()
+  const { pathname, hash, state } = useLocation()
+  const headerRef = useRef(null)
+  const onClubHome = pathname.startsWith('/club/')
+  const clubPath = onClubHome ? pathname : state?.clubPath ?? defaultClub
+  const [visibleSection, setVisibleSection] = useState(hash.slice(1))
+  const links = [
+    ...sectionLinks.map(({ id, ...link }) => ({ ...link, to: `${clubPath}#${id}` })),
+    ...pageLinks.map((link) => ({ ...link, state: { clubPath } })),
+  ]
+
+  useLayoutEffect(() => {
+    if (!showMemberPageLinks || !onClubHome) return
+    const header = headerRef.current
+    const page = header.parentElement
+    let frame
+
+    function update() {
+      const headerBottom = Math.ceil(header.getBoundingClientRect().bottom)
+      page.style.setProperty('--club-anchor-offset', `${headerBottom + 12}px`)
+      const atBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2
+      let current = ''
+      for (const { id } of sectionLinks) {
+        const section = document.getElementById(id)
+        if (!section) continue
+        const { top, bottom } = section.getBoundingClientRect()
+        if (top <= headerBottom + 16 || (atBottom && top < window.innerHeight && bottom > headerBottom)) current = id
+      }
+      setVisibleSection(current)
+    }
+
+    function scheduleUpdate() {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(update)
+    }
+
+    update()
+    const observer = new ResizeObserver(scheduleUpdate)
+    observer.observe(header)
+    observer.observe(document.body)
+    window.addEventListener('scroll', scheduleUpdate, { passive: true })
+    window.addEventListener('resize', scheduleUpdate)
+    return () => {
+      cancelAnimationFrame(frame)
+      observer.disconnect()
+      window.removeEventListener('scroll', scheduleUpdate)
+      window.removeEventListener('resize', scheduleUpdate)
+      page.style.removeProperty('--club-anchor-offset')
+    }
+  }, [onClubHome, pathname, showMemberPageLinks])
+
   return (
-    <header className="sticky top-[var(--back-navigation-height,0px)] z-40 border-b border-accent/30 bg-cream/90 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
-        <Logo />
-        <nav className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1 sm:gap-x-5">
-          {!loading && (account ? <>
-            {account.status==='approved' && <Link to="/dashboard" className="text-sm font-semibold text-primary">My dashboard</Link>}
-            <Link to="/invitations#invitations" className="text-sm font-semibold text-primary">My invitations</Link>
-            {!hideSignOut && <PublicSignOutButton className="text-sm font-semibold text-ink/70 disabled:opacity-50" />}
-          </> : <Link to="/login" className="text-sm font-semibold text-primary">Sign in</Link>)}
-          {showMemberPageLinks && (
-            <>
-              {/* Hardcoded to the one real club, same shortcut ClubHomePage
-                  already takes for its clubContacts block — these links can
-                  be clicked from /excom, /past-excom, /mentors too, which
-                  have no clubId of their own to build the target from. */}
-              <Link
-                to="/club/mahe-bengaluru-toastmasters-club#our-story"
-                className="text-sm font-medium text-ink/70 transition hover:text-primary"
-              >
-                Our Story
-              </Link>
-              <Link
-                to="/club/mahe-bengaluru-toastmasters-club#achievements"
-                className="text-sm font-medium text-ink/70 transition hover:text-primary"
-              >
-                Achievements
-              </Link>
-              {memberPageLinks.map((link) => (
-                <Link
-                  key={link.to}
-                  to={link.to}
-                  className="text-sm font-medium text-ink/70 transition hover:text-primary"
-                >
-                  {link.label}
-                </Link>
-              ))}
-            </>
-          )}
+    <header ref={headerRef} className="sticky top-[var(--back-navigation-height,0px)] z-40 border-b border-accent/30 bg-cream/90 backdrop-blur print:hidden">
+      <div className="relative mx-auto flex min-h-16 max-w-6xl flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 sm:px-6">
+        {account ? <HeaderBackButton compact /> : <Logo />}
+        <div className="ml-auto flex items-center gap-2 sm:gap-3">
           {showClubLinks && (
-            <Link
-              to="/register-club"
-              className="rounded-full border border-primary px-4 py-2 text-sm font-semibold text-primary transition hover:bg-primary hover:text-cream"
-            >
+            <Link to="/register-club"
+              className="rounded-full border border-primary px-3 py-2 text-xs font-semibold text-primary transition hover:bg-primary hover:text-cream sm:px-4 sm:text-sm">
               Register your Club
             </Link>
           )}
-        </nav>
+          {account ? (
+            <>
+              <AccountMenu account={account} role={account.excomRoles?.length ? getDisplayRole(account) : undefined} />
+              <Logo />
+            </>
+          ) : !loading && <Link to="/login" className="text-sm font-semibold text-primary">Sign in</Link>}
+        </div>
       </div>
+      {showMemberPageLinks && <MemberNavigation
+        label="Club navigation"
+        links={links}
+        activeTab={onClubHome ? (visibleSection && `${clubPath}#${visibleSection}`) : pathname}
+      />}
     </header>
   )
 }
