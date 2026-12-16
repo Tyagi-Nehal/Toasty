@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import { useInvitation } from '../lib/InvitationContext.jsx'
 import { useEffect, useState } from 'react'
 import { Award, CalendarDays, ImageOff } from 'lucide-react'
@@ -13,12 +14,18 @@ export default function PhotoMemoriesPage() {
   const [activeMeeting, setActiveMeeting] = useState(null)
   const [photoMemories, setPhotoMemories] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
 
   useEffect(() => {
-    ;(invitedMeetings ? Promise.resolve(invitedMeetings) : getMeetings()).then(async (meetings) => {
-      setPhotoMemories(await getAllMeetingPhotos(meetings,Boolean(invitedMeetings)))
-      setLoading(false)
-    })
+    let active = true
+    setLoading(true)
+    setLoadError(false)
+    ;(invitedMeetings ? Promise.resolve(invitedMeetings) : getMeetings())
+      .then((meetings) => getAllMeetingPhotos(meetings, Boolean(invitedMeetings)))
+      .then((photos) => { if (active) setPhotoMemories(photos) })
+      .catch(() => { if (active) setLoadError(true) })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
   }, [invitedMeetings])
 
   // dateFilter comes from a <select>, whose values are always strings —
@@ -28,16 +35,6 @@ export default function PhotoMemoriesPage() {
     dateFilter === 'all'
       ? photoMemories
       : photoMemories.filter((m) => String(m.meetingId) === dateFilter)
-
-  if (loading) {
-    return (
-      <MemberLayout>
-        <div className="flex min-h-[50vh] items-center justify-center">
-          <p className="text-sm text-ink/50">Loading...</p>
-        </div>
-      </MemberLayout>
-    )
-  }
 
   return (
     <MemberLayout>
@@ -70,7 +67,9 @@ export default function PhotoMemoriesPage() {
           </div>
         </div>
 
-        {filteredMemories.length > 0 ? (
+        {loading ? <LoadingSkeleton compact spacing="mt-7" layout="photos" label="Loading photos" />
+          : loadError ? <p role="alert" className="mt-6 text-sm text-red-700">Could not load the photos. Reload the page to try again.</p>
+          : filteredMemories.length > 0 ? (
           <div className="mt-7 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {filteredMemories.map((meeting) => (
               <div

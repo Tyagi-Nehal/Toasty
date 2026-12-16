@@ -9,7 +9,7 @@ import { getAccount } from '../lib/mockAuth.js'
 // Same TM/DTM title convention as the agenda editor (AgendaEditorPage.jsx's
 // TITLES) — stored as a "TM Jane Doe" / "DTM Jane Doe" prefix on the name
 // itself rather than a separate column, so every reader of mentor.name
-// (the public /mentors page, the member profile's "My Mentor" card)
+// (the public club page, the member profile's "My Mentor" card)
 // automatically shows it with no extra plumbing.
 const MENTOR_TITLES = ['', 'TM', 'DTM']
 

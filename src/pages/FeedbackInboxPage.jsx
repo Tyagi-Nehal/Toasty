@@ -62,7 +62,13 @@ export default function FeedbackInboxPage() {
           stored against these entries.
         </p>
 
-        {loading ? <LoadingSkeleton compact label="Loading feedback" /> : loadError ? <p role="alert" className="mt-4 text-red-800">Could not load feedback. Reload to try again.</p> : items.length > 0 ? (
+        {loading ? <LoadingSkeleton compact spacing="mt-6" label="Loading feedback">
+          <div className="space-y-3">
+            {[0, 1, 2].map((item) => <div key={item} className="flex h-[58px] items-center justify-between rounded-2xl border border-accent/25 bg-white p-4">
+              <div className="skeleton-shimmer h-5 w-2/3 rounded" /><div className="skeleton-shimmer size-4 rounded" />
+            </div>)}
+          </div>
+        </LoadingSkeleton> : loadError ? <p role="alert" className="mt-4 text-red-800">Could not load feedback. Reload to try again.</p> : items.length > 0 ? (
           <div className="mt-6 space-y-3">
             {items.map((item) => {
               const isOpen = openId === item.id

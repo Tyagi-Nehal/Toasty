@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom'
 import { Hammer } from 'lucide-react'
 
 export default function ComingSoon({ label = 'This page' }) {
@@ -11,12 +10,6 @@ export default function ComingSoon({ label = 'This page' }) {
       <p className="max-w-sm text-sm text-ink/60">
         We're building Toasty page by page. This one isn't ready yet.
       </p>
-      <Link
-        to="/"
-        className="mt-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-cream shadow-md shadow-primary/20 transition hover:bg-primary-dark"
-      >
-        Back to home
-      </Link>
     </div>
   )
 }

@@ -4,7 +4,7 @@
 // Storage bucket (src/lib/storage.js). Covers three distinct upload
 // targets: the public Club Home page's photo sections, per-meeting
 // photos/certificates (member-only, /photos), and ExCom member profile
-// photos + bios (current and past).
+// photos + bios.
 
 import { supabase } from './supabaseClient.js'
 import { uploadClubPhoto, deleteClubPhoto } from './storage.js'
@@ -40,12 +40,6 @@ export function getPhotoUploadLog() {
 
 // ---- Club page photos (public Club Home page sections) ----
 
-// clubId is optional — public pages that don't yet have real per-club
-// routing (ExcomPage.jsx/PastExcomPage.jsx, see the Phase 3 plan item on
-// dynamic ExCom pages) can still call this unfiltered, same behavior as
-// before this pass. ClubHomePage.jsx (which DOES have a real :clubId
-// route param) and every authenticated VPPR-editing call site should
-// pass it.
 export async function getClubPagePhotos(section, clubId) {
   let query = supabase.from('club_page_photos').select('*').order('uploaded_at', { ascending: false })
   if (section) query = query.eq('section', section)
@@ -183,12 +177,8 @@ export async function removeContentBlock(id, photoUrls) {
   logAction('VPPR removed a content block from the club page')
 }
 
-// ---- ExCom profiles (photo + bio + contact, current and past) ----
+// ---- ExCom profiles (photo + bio + contact) ----
 
-// clubId optional, same reasoning as getClubPagePhotos above — the
-// public ExcomPage.jsx/PastExcomPage.jsx have no real per-club routing
-// yet (Phase 3), so they call this unfiltered; the authenticated VPPR
-// editor passes its own club.
 export async function getExcomProfiles(clubId) {
   let query = supabase.from('excom_profiles').select('*')
   if (clubId) query = query.eq('club_id', clubId)

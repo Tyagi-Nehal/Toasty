@@ -32,8 +32,7 @@ export default function InvitationsPage() {
   return <div className="min-h-screen bg-cream">
     <PublicNavbar />
     <main id="invitations" className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
-      <Link to="/" className="text-sm font-semibold text-primary">← Home</Link>
-      <h1 className="mt-4 text-2xl font-extrabold text-ink sm:text-3xl">Clubs that have invited you</h1>
+      <h1 className="text-2xl font-extrabold text-ink sm:text-3xl">Clubs that have invited you</h1>
       {notifications.length > 0 && <section id="notifications" aria-label="Invited meeting notifications" className="mt-6 scroll-mt-24 rounded-3xl border border-accent/30 bg-white p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 font-bold text-ink"><Bell size={16} className="text-primary" />Notifications</h2>
@@ -49,7 +48,21 @@ export default function InvitationsPage() {
           </li>)}
         </ul>
       </section>}
-      {(authLoading || loading) ? <LoadingSkeleton compact label="Loading invitations" /> : !account ? <p className="mt-5 text-sm">Sign in to view your club invitations.</p> : error ? <p role="alert" className="mt-5 text-sm text-red-700">{error}</p> : !clubs.length ? <p className="mt-5 text-sm text-ink/60">No club invitations yet.</p> : <div className="mt-6 grid items-start gap-6 md:grid-cols-[minmax(14rem,1fr)_2fr]">
+      {(authLoading || loading) ? <LoadingSkeleton compact spacing="mt-6" label="Loading invitations">
+        <div className="grid items-start gap-6 md:grid-cols-[minmax(14rem,1fr)_2fr]">
+          <div className="space-y-3">
+            {[0, 1].map((club) => <div key={club} className="space-y-2 rounded-3xl border border-accent/30 bg-white p-5">
+              <div className="skeleton-shimmer h-6 w-4/5 rounded" /><div className="skeleton-shimmer h-5 w-28 rounded" />
+            </div>)}
+          </div>
+          <div className="space-y-4">
+            <div className="skeleton-shimmer h-7 w-1/2 rounded" /><div className="skeleton-shimmer h-5 w-3/4 rounded" />
+            {[0, 1].map((meeting) => <div key={meeting} className="rounded-3xl border border-accent/30 bg-white p-5">
+              <div className="skeleton-shimmer h-6 w-28 rounded" /><div className="skeleton-shimmer mt-2 h-5 w-44 rounded" /><div className="skeleton-shimmer mt-3 h-5 w-24 rounded" />
+            </div>)}
+          </div>
+        </div>
+      </LoadingSkeleton> : !account ? <p className="mt-5 text-sm">Sign in to view your club invitations.</p> : error ? <p role="alert" className="mt-5 text-sm text-red-700">{error}</p> : !clubs.length ? <p className="mt-5 text-sm text-ink/60">No club invitations yet.</p> : <div className="mt-6 grid items-start gap-6 md:grid-cols-[minmax(14rem,1fr)_2fr]">
         <section aria-label="Inviting clubs" className="space-y-3">
           {clubs.map((item)=><button key={item.id} type="button" aria-pressed={item.id===club?.id} onClick={()=>setSelectedClub(item.id)} className={`w-full rounded-3xl border p-5 text-left transition ${item.id===club?.id?'border-primary bg-primary/10 ring-1 ring-primary':'border-accent/30 bg-white hover:border-primary'}`}>
             <h2 className="flex items-center justify-between gap-2 font-bold text-primary">{item.name}{item.id === club?.id && <Check size={18} aria-hidden="true" />}</h2><p className="mt-2 text-sm text-ink/60">{item.meetings.length} meeting invitation{item.meetings.length===1?'':'s'}</p>

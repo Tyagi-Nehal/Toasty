@@ -20,7 +20,7 @@ import Avatar from '../components/Avatar.jsx'
 import PhotoLightbox from '../components/PhotoLightbox.jsx'
 import CancelledMeetingNotice from '../components/CancelledMeetingNotice.jsx'
 import { createMeetingForDate, getMeetings, renameMeeting } from '../lib/mockRolesStore.js'
-import { currentExcom, pastExcom } from '../data/excom.js'
+import { currentExcom } from '../data/excom.js'
 import { uploadClubPhoto } from '../lib/storage.js'
 import {
   addClubPagePhoto,
@@ -127,7 +127,9 @@ function MainBannerUploader() {
         />
       </label>
 
-      {loadingPhotos ? <LoadingSkeleton compact layout="photos" label="Loading banner photos" />
+      {loadingPhotos ? <LoadingSkeleton compact label="Loading banner photos">
+        <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">{[0, 1, 2].map((photo) => <div key={photo} className="skeleton-shimmer aspect-square rounded-xl" />)}</div>
+      </LoadingSkeleton>
         : photoLoadError ? <p role="alert" className="mt-3 text-red-800">Could not load photos. Reload to try again.</p> : photos.length > 0 ? (
         <div className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-4">
           {photos.map((photo) => (
@@ -1050,12 +1052,8 @@ function MeetingPhotosTab({ log, refreshLog }) {
 }
 
 function ExcomProfilesTab({ refreshLog }) {
-  const allMembers = [
-    ...currentExcom.map((m) => ({ ...m, group: 'Current ExCom' })),
-    ...pastExcom.map((m) => ({ ...m, group: 'Past ExCom' })),
-  ]
   const [profiles, setProfiles] = useState({})
-  const [selectedId, setSelectedId] = useState(allMembers[0]?.id ?? null)
+  const [selectedId, setSelectedId] = useState(currentExcom[0]?.id ?? null)
   const [nameDraft, setNameDraft] = useState('')
   const [bioDraft, setBioDraft] = useState('')
   const [phone, setPhone] = useState('')
@@ -1075,7 +1073,7 @@ function ExcomProfilesTab({ refreshLog }) {
     refresh()
   }, [])
 
-  const selected = allMembers.find((m) => m.id === selectedId)
+  const selected = currentExcom.find((m) => m.id === selectedId)
   const selectedProfile = profiles[selectedId]
 
   useEffect(() => {
@@ -1141,34 +1139,26 @@ function ExcomProfilesTab({ refreshLog }) {
     <div className="grid gap-6 lg:grid-cols-3">
       <div className="rounded-3xl border border-accent/30 bg-white p-4 lg:col-span-1">
         <div className="max-h-[520px] space-y-1 overflow-y-auto">
-          {['Current ExCom', 'Past ExCom'].map((group) => (
-            <div key={group}>
-              <p className="px-2 py-1.5 text-xs font-semibold uppercase tracking-wide text-ink/40">
-                {group}
-              </p>
-              {allMembers
-                .filter((m) => m.group === group)
-                .map((m) => {
-                  const displayName = profiles[m.id]?.displayName || m.name
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => setSelectedId(m.id)}
-                      className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition ${
-                        selectedId === m.id ? 'bg-primary/10' : 'hover:bg-cream'
-                      }`}
-                    >
-                      <Avatar name={displayName} size={28} />
-                      <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">
-                        {displayName}
-                      </span>
-                      <span className="shrink-0 text-xs text-ink/40">{m.role}</span>
-                    </button>
-                  )
-                })}
-            </div>
-          ))}
+          <p className="px-2 py-1.5 text-xs font-semibold uppercase tracking-wide text-ink/40">Current ExCom</p>
+          {currentExcom.map((m) => {
+            const displayName = profiles[m.id]?.displayName || m.name
+            return (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => setSelectedId(m.id)}
+                className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition ${
+                  selectedId === m.id ? 'bg-primary/10' : 'hover:bg-cream'
+                }`}
+              >
+                <Avatar name={displayName} size={28} />
+                <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">
+                  {displayName}
+                </span>
+                <span className="shrink-0 text-xs text-ink/40">{m.role}</span>
+              </button>
+            )
+          })}
         </div>
       </div>
 

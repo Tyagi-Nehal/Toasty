@@ -1,6 +1,6 @@
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import { useCallback, useEffect, useState } from 'react'
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../lib/AuthContext.jsx'
 import { InvitationContext } from '../lib/InvitationContext.jsx'
 import { invitedMeetingPath } from '../lib/invitationNavigation.js'
@@ -32,7 +32,7 @@ export default function InvitedMeetingPage() {
   },[email])
   if(!authLoading && !account)return <Navigate to="/login" replace />
   const selected=meetings?.find((meeting)=>meeting.id===meetingId)
-  if(authLoading || meetings===null || error || !selected)return <div className="min-h-screen bg-cream"><PublicNavbar /><main className="mx-auto max-w-6xl px-4 py-10"><Link to="/invitations" className="text-sm font-semibold text-primary">← My invitations</Link>{authLoading || meetings === null ? <LoadingSkeleton compact label="Loading invitation" /> : <p role="alert" className="mt-5 text-sm">{error || 'This invitation is unavailable or has been revoked.'}</p>}</main></div>
+  if(authLoading || meetings===null || error || !selected)return <div className="min-h-screen bg-cream"><PublicNavbar /><main className="mx-auto max-w-6xl px-4 py-10">{authLoading || meetings === null ? <LoadingSkeleton compact label="Loading invitation" /> : <p role="alert" className="mt-5 text-sm">{error || 'This invitation is unavailable or has been revoked.'}</p>}</main></div>
   const clubMeetings=meetings.filter((meeting)=>meeting.clubId===selected.clubId)
   const context={meetingId,view,clubId:selected.clubId,clubName:selected.clubName,meetings:clubMeetings,refresh,
     path:(id=meetingId,tab=view)=>invitedMeetingPath(id,tab),

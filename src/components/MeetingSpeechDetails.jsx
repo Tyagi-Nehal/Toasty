@@ -1,3 +1,4 @@
+import LoadingSkeleton from './LoadingSkeleton.jsx'
 import { useEffect, useId, useState } from 'react'
 import { getAccount } from '../lib/mockAuth.js'
 import { PATH_GROUPS, getPathways } from '../lib/pathwaysStore.js'
@@ -38,7 +39,9 @@ export default function MeetingSpeechDetails({ meeting, roleId, invitedView = fa
   const input = 'mt-1 block w-full rounded-lg border border-accent/30 bg-cream px-3 py-2 text-sm'
   return <section className="mt-4 border-t border-accent/20 pt-4" aria-label={speaker ? 'My speech details' : 'Speech to evaluate'}>
     <h3 className="font-semibold text-ink">{speaker ? 'My speech details' : 'Speech to evaluate'}</h3>
-    {loading ? <p className="mt-2 text-sm">Loading speech details…</p> : speaker ? paths.length ? <form onSubmit={save}>
+    {loading ? <LoadingSkeleton compact spacing="mt-3" label="Loading speech details">
+      {speaker ? <div className="grid gap-3 sm:grid-cols-3">{[0, 1, 2].map((field) => <div key={field} className="space-y-1"><div className="skeleton-shimmer h-5 w-24 rounded" /><div className="skeleton-shimmer h-9 rounded-lg" /></div>)}</div> : <div className="skeleton-shimmer h-12 rounded-lg" />}
+    </LoadingSkeleton> : speaker ? paths.length ? <form onSubmit={save}>
       <fieldset disabled={saving} className="mt-3 grid gap-3 sm:grid-cols-3">
         <label className="text-sm">Pathway<select required className={input} value={form.enrollmentId} onChange={(event) => setForm({ ...form, enrollmentId: event.target.value })}>
           {paths.map((path) => <option key={path.id} value={path.id}>{path.path_name}</option>)}

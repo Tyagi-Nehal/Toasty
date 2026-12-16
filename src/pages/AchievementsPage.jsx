@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import { useEffect, useState } from 'react'
 import { Trophy } from 'lucide-react'
 import MemberLayout from '../components/MemberLayout.jsx'
@@ -42,14 +43,21 @@ function WinnerBox({ title, winners, myEmail, showRole }) {
 export default function AchievementsPage() {
   const account = getAccount()
   const myEmail = account?.email?.toLowerCase()
+  const clubId = account?.clubId
   const [months, setMonths] = useState(null)
+  const [loadError, setLoadError] = useState(false)
 
   useEffect(() => {
-    if (!account?.clubId) return
+    if (!clubId) return
+    let active = true
+    setMonths(null)
+    setLoadError(false)
     recordMonthlyAwards()
-      .then(() => getMonthlyAwards(account.clubId))
-      .then(setMonths)
-  }, [])
+      .then(() => getMonthlyAwards(clubId))
+      .then((records) => { if (active) setMonths(records) })
+      .catch(() => { if (active) setLoadError(true) })
+    return () => { active = false }
+  }, [clubId])
 
   return (
     <MemberLayout>
@@ -63,9 +71,11 @@ export default function AchievementsPage() {
           system.
         </p>
 
-        {months === null ? (
-          <p className="mt-8 text-sm text-ink/50">Loading...</p>
-        ) : months.length > 0 ? (
+        {loadError ? (
+          <p role="alert" className="mt-6 text-sm text-red-700">Could not load achievements. Reload the page to try again.</p>
+        ) : clubId && months === null ? (
+          <LoadingSkeleton compact spacing="mt-6" layout="awards" label="Loading achievements" />
+        ) : months?.length > 0 ? (
           <div className="mt-6 space-y-4">
             {months.map((m) => (
               <div key={m.monthStart} className="rounded-3xl border border-accent/30 bg-white p-5">

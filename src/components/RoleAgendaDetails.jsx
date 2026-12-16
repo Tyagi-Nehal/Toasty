@@ -1,3 +1,4 @@
+import LoadingSkeleton from './LoadingSkeleton.jsx'
 import { useEffect, useState } from 'react'
 import MeetingModeFields from './MeetingModeFields.jsx'
 import { getAgenda, mergeAgendaDetails, saveRoleAgendaDetails } from '../lib/mockAgendaStore.js'
@@ -65,7 +66,9 @@ export default function RoleAgendaDetails({ meeting, roleId }) {
   return (
     <form onSubmit={save} className="mt-4 border-t border-accent/20 pt-4" aria-label={`${roleId === 'saa' ? 'SAA' : roleId === 'tmod' ? 'TMOD' : 'Grammarian'} agenda details`}>
       <p className="mb-3 text-xs text-ink/60">{roleId === 'saa' ? 'Set the meeting mode and logistics for the agenda.' : 'Add your role’s details to the agenda.'}</p>
-      {!draft ? <p className="text-sm text-ink/50">Loading agenda details…</p> : (
+      {!draft ? !error && <LoadingSkeleton compact spacing="mt-2" label="Loading agenda details">
+        <div className="space-y-2"><div className="skeleton-shimmer h-4 w-24 rounded" /><div className="skeleton-shimmer h-9 rounded-lg" /><div className="skeleton-shimmer h-9 w-28 rounded-full" /></div>
+      </LoadingSkeleton> : (
         <>
           {roleId === 'saa' ? <MeetingModeFields prefix={prefix} value={draft} onChange={update} disabled={disabled} overriddenFields={overridden} /> : (
             <div className="space-y-3">

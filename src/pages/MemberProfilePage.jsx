@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import ProfileIntroduction from '../components/ProfileIntroduction.jsx'
 import { useEffect, useState } from 'react'
 import {
@@ -325,7 +326,9 @@ export default function MemberProfilePage() {
           </div>
 
           {!renewal ? (
-            <p className="mt-4 text-sm text-ink/50">Loading...</p>
+            <LoadingSkeleton compact label="Loading renewal status">
+              <div className="flex gap-3"><div className="skeleton-shimmer h-7 w-20 rounded-full" /><div className="skeleton-shimmer h-7 w-16 rounded-full" /></div>
+            </LoadingSkeleton>
           ) : (
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <span

@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import { useEffect, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import {
@@ -62,7 +63,7 @@ export default function ClubReviewPage() {
   if (loading) {
     return (
       <div className="min-h-screen bg-cream">
-        <p className="px-4 py-10 text-center text-sm text-ink/50">Loading...</p>
+        <LoadingSkeleton width="max-w-4xl" label="Loading club review" />
       </div>
     )
   }

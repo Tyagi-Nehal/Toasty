@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import { useInvitation } from '../lib/InvitationContext.jsx'
 import { getInvitedAttendance } from '../lib/meetingGuests.js'
 import MeetingDateSelect from '../components/MeetingDateSelect.jsx'
@@ -22,10 +23,22 @@ export default function AttendanceLogPage() {
   const [loadError, setLoadError] = useState(null)
 
   useEffect(() => {
-    (invitedMeetings ? Promise.resolve(invitedMeetings) : getRecentMeetingsForAttendance(500)).then((fetched) => {
-      setMeetings(fetched)
-      setActiveMeetingId((prev) => prev ?? invitedId ?? defaultAgendaMeeting(fetched)?.id ?? null)
-    })
+    let active = true
+    setLoading(true)
+    setLoadError(null)
+    ;(invitedMeetings ? Promise.resolve(invitedMeetings) : getRecentMeetingsForAttendance(500))
+      .then((fetched) => {
+        if (!active) return
+        setMeetings(fetched)
+        setActiveMeetingId((prev) => prev ?? invitedId ?? defaultAgendaMeeting(fetched)?.id ?? null)
+        if (!fetched.length) setLoading(false)
+      })
+      .catch((error) => {
+        if (!active) return
+        setLoadError(error.message)
+        setLoading(false)
+      })
+    return () => { active = false }
   }, [invitedMeetings, invitedId])
 
   useEffect(() => {
@@ -52,7 +65,7 @@ export default function AttendanceLogPage() {
   const activeMeeting = meetings.find((m) => m.id === activeMeetingId)
   const presentCount = roster?.filter((m) => m.present).length ?? 0
 
-  if (meetings.length === 0 && !loading) {
+  if (meetings.length === 0 && !loading && !loadError) {
     return (
       <MemberLayout>
         <div className="mx-auto max-w-2xl px-4 py-8 sm:px-6 sm:py-10">
@@ -83,6 +96,16 @@ export default function AttendanceLogPage() {
         {/* Meeting picker */}
         <MeetingDateSelect meetings={meetings} value={activeMeetingId} onChange={invitation ? invitation.select : setActiveMeetingId} />
 
+        {loading && <LoadingSkeleton compact spacing="mt-6" label="Loading attendance">
+          <div className="rounded-3xl border border-accent/30 bg-white p-5">
+            <div className="flex justify-between"><div className="skeleton-shimmer h-6 w-20 rounded" /><div className="skeleton-shimmer h-4 w-24 rounded" /></div>
+            <div className="mt-3 divide-y divide-accent/15">
+              {[0, 1, 2, 3, 4].map((row) => <div key={row} className="flex h-11 items-center justify-between">
+                <div className="skeleton-shimmer h-4 w-32 rounded" /><div className="skeleton-shimmer h-4 w-20 rounded" />
+              </div>)}
+            </div>
+          </div>
+        </LoadingSkeleton>}
         {loadError && <p role="alert" className="mt-6 text-sm text-red-700">{loadError}</p>}
         {!loading && !loadError && activeMeeting && (
           recorded && roster ? (

@@ -3,7 +3,7 @@ import CompleteProfilePrompt from './components/CompleteProfilePrompt.jsx'
 import InvitationsPage from './pages/InvitationsPage.jsx'
 import InvitedMeetingPage from './pages/InvitedMeetingPage.jsx'
 import PathwayProgressPage from './pages/PathwayProgressPage.jsx'
-import { Routes, Route, useLocation } from 'react-router-dom'
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import LandingPage from './pages/LandingPage.jsx'
 import ClubHomePage from './pages/ClubHomePage.jsx'
 import SignUpPage from './pages/SignUpPage.jsx'
@@ -17,9 +17,6 @@ import MOMPage from './pages/MOMPage.jsx'
 import MinutesPage from './pages/MinutesPage.jsx'
 import AttendanceLogPage from './pages/AttendanceLogPage.jsx'
 import PhotoMemoriesPage from './pages/PhotoMemoriesPage.jsx'
-import PastExcomPage from './pages/PastExcomPage.jsx'
-import ExcomPage from './pages/ExcomPage.jsx'
-import MentorPage from './pages/MentorPage.jsx'
 import ProfilePage from './pages/ProfilePage.jsx'
 import AchievementsPage from './pages/AchievementsPage.jsx'
 import FeedbackPage from './pages/FeedbackPage.jsx'
@@ -61,7 +58,7 @@ const memberPaths = new Set([
 ])
 
 const routesWithPublicHeader = new Set([
-  '/', '/club', '/mentors', '/excom', '/past-excom', '/register-club',
+  '/', '/club', '/register-club',
   '/register-president', '/invitations', '/invited-meetings',
 ])
 
@@ -178,11 +175,8 @@ function App() {
           </RequireApprovedAccount>
         }
       />
-      {/* Public — reachable from the club page's navbar without signing
-          in, same as the club page itself. */}
-      <Route path="/mentors" element={<MentorPage />} />
-      <Route path="/past-excom" element={<PastExcomPage />} />
-      <Route path="/excom" element={<ExcomPage />} />
+      <Route path="/mentors" element={<Navigate replace to="/club/mahe-bengaluru-toastmasters-club#mentors" />} />
+      <Route path="/excom" element={<Navigate replace to="/club/mahe-bengaluru-toastmasters-club#excom" />} />
       <Route
         path="/achievements"
         element={
@@ -216,7 +210,7 @@ function App() {
       <Route
         path="/excom-dashboard"
         element={
-          <RequireApprovedAccount>
+          <RequireApprovedAccount fallback={<ExComDashboard loadingAccount />}>
             <ExComDashboard />
           </RequireApprovedAccount>
         }

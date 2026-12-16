@@ -23,7 +23,6 @@ export default function PathwayProgressPage() {
   }, [])
   return <MemberLayout>
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
-      <Link to="/excom-dashboard" className="text-sm font-semibold text-primary">← ExCom dashboard</Link>
       <h1 className="mt-4 text-2xl font-extrabold text-ink">Pathway Progress</h1>
       <p className="mt-2 text-sm text-ink/60">Every member’s enrolled pathways, recorded progress, and speech projects declared for meetings.</p>
       <Link to="/manage-pathways" className="mt-3 inline-block text-sm font-semibold text-primary">Manage pathways and progress records →</Link>

@@ -121,7 +121,7 @@ export default function PollEditorPage() {
   if (loading) {
     return (
       <MemberLayout>
-        <LoadingSkeleton layout="meeting-table" label="Loading poll editor" />
+        <LoadingSkeleton layout="meeting-table" width="max-w-5xl" label="Loading poll editor" />
       </MemberLayout>
     )
   }

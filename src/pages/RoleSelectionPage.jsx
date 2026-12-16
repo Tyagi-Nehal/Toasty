@@ -114,7 +114,7 @@ export default function RoleSelectionPage({ invitedMeetingId = null }) {
   if (!activeMeeting) {
     return (
       <MemberLayout guestMeeting={invitedView ? activeMeetingId || requestedMeetingId || 'unavailable' : null}>
-        {loading ? <LoadingSkeleton /> : <div className="flex min-h-[50vh] items-center justify-center">
+        {loading ? <LoadingSkeleton width="max-w-4xl" layout="meeting-table" label="Loading meeting roles" /> : <div className="flex min-h-[50vh] items-center justify-center">
           <div className="text-sm text-ink/50">
             <p role={configurationError ? 'alert' : undefined}>{configurationError || 'No meetings are scheduled yet.'}</p>
             {configurationError && <button type="button" onClick={refresh} className="mt-3 font-semibold text-primary">Try again</button>}

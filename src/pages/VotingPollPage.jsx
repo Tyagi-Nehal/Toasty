@@ -1,5 +1,5 @@
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Check, PartyPopper, Vote, Clock, CheckCircle2 } from 'lucide-react'
 import MemberLayout from '../components/MemberLayout.jsx'
 import { getAccount } from '../lib/mockAuth.js'
@@ -27,9 +27,7 @@ export default function VotingPollPage() {
   if (loading) {
     return (
       <MemberLayout>
-        <div className="flex min-h-[50vh] items-center justify-center">
-          <p className="text-sm text-ink/50">Loading...</p>
-        </div>
+        <LoadingSkeleton width="max-w-md" layout="form" label="Loading voting poll" />
       </MemberLayout>
     )
   }
@@ -62,12 +60,6 @@ export default function VotingPollPage() {
           <p className="text-sm text-ink/60">
             Your votes for {poll.meetingLabel}'s meeting have been recorded.
           </p>
-          <Link
-            to="/dashboard"
-            className="mt-3 rounded-full bg-primary px-6 py-2.5 text-sm font-semibold text-cream shadow-md shadow-primary/20 transition hover:bg-primary-dark"
-          >
-            Back to Dashboard
-          </Link>
         </div>
       </MemberLayout>
     )
@@ -85,12 +77,6 @@ export default function VotingPollPage() {
             Your votes for {poll.meetingLabel}'s meeting were already recorded.
             Each member gets one vote per meeting.
           </p>
-          <Link
-            to="/dashboard"
-            className="mt-3 rounded-full bg-primary px-6 py-2.5 text-sm font-semibold text-cream shadow-md shadow-primary/20 transition hover:bg-primary-dark"
-          >
-            Back to Dashboard
-          </Link>
         </div>
       </MemberLayout>
     )
@@ -200,7 +186,7 @@ export default function VotingPollPage() {
             className="flex items-center gap-1.5 rounded-full border border-accent/40 px-5 py-3 text-sm font-semibold text-ink/70 transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"
           >
             <ArrowLeft size={16} />
-            Back
+            Previous category
           </button>
           <button
             type="button"

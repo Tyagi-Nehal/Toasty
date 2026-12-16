@@ -1,6 +1,5 @@
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { AlertCircle, Check, CheckCircle2, Inbox, Plus, Trash2, UserCog, X } from 'lucide-react'
 import MemberLayout from '../components/MemberLayout.jsx'
 import { getAccount } from '../lib/mockAuth.js'
@@ -274,12 +273,6 @@ export default function RegisterExcomPage() {
           )}
         </div>
 
-        <Link
-          to="/excom-dashboard"
-          className="mt-8 inline-block text-sm font-semibold text-primary hover:underline"
-        >
-          ← Back to ExCom Dashboard
-        </Link>
       </div>
     </MemberLayout>
   )

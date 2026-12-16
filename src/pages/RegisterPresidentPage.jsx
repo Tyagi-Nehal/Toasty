@@ -2,7 +2,6 @@ import RegistrationProgress from '../components/RegistrationProgress.jsx'
 import RegistrationSubmit from '../components/RegistrationSubmit.jsx'
 import { useFormValidation } from '../lib/useFormValidation.js'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import { CheckCircle2, ShieldCheck } from 'lucide-react'
 import PublicNavbar from '../components/PublicNavbar.jsx'
 import Footer from '../components/Footer.jsx'
@@ -66,12 +65,6 @@ export default function RegisterPresidentPage() {
               account soon. Once approved, you'll be able to register your
               club using this email.
             </p>
-            <Link
-              to="/register-club"
-              className="mt-2 rounded-full bg-primary px-6 py-2.5 text-sm font-semibold text-cream shadow-md shadow-primary/20 transition hover:bg-primary-dark"
-            >
-              Back to club registration
-            </Link>
           </div>
         ) : (
           <>

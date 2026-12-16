@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { BookOpen, History, LayoutGrid, Trophy, Users } from 'lucide-react'
+import { BookOpen, LayoutGrid, Trophy, Users } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../lib/AuthContext.jsx'
 import { getDisplayRole } from '../lib/mockAuth.js'
@@ -8,31 +8,22 @@ import Logo from './Logo.jsx'
 import MemberNavigation from './MemberNavigation.jsx'
 import { HeaderBackButton } from './PageBackNavigation.jsx'
 
-const defaultClub = '/club/mahe-bengaluru-toastmasters-club'
 const sectionLinks = [
   { id: 'our-story', label: 'Our Story', icon: BookOpen },
   { id: 'achievements', label: 'Achievements', icon: Trophy },
-]
-const pageLinks = [
-  { to: '/mentors', label: 'Meet Our Mentors', icon: Users },
-  { to: '/excom', label: 'Meet Our ExCom', icon: LayoutGrid },
-  { to: '/past-excom', label: 'Meet Our Past ExCom', icon: History },
+  { id: 'mentors', label: 'Meet Our Mentors', icon: Users },
+  { id: 'excom', label: 'Meet Our ExCom', icon: LayoutGrid },
 ]
 
 export default function PublicNavbar({ showClubLinks = false, showMemberPageLinks = false }) {
   const { account, loading } = useAuth()
-  const { pathname, hash, state } = useLocation()
+  const { pathname, hash } = useLocation()
   const headerRef = useRef(null)
-  const onClubHome = pathname.startsWith('/club/')
-  const clubPath = onClubHome ? pathname : state?.clubPath ?? defaultClub
   const [visibleSection, setVisibleSection] = useState(hash.slice(1))
-  const links = [
-    ...sectionLinks.map(({ id, ...link }) => ({ ...link, to: `${clubPath}#${id}` })),
-    ...pageLinks.map((link) => ({ ...link, state: { clubPath } })),
-  ]
+  const links = sectionLinks.map(({ id, ...link }) => ({ ...link, to: `${pathname}#${id}` }))
 
   useLayoutEffect(() => {
-    if (!showMemberPageLinks || !onClubHome) return
+    if (!showMemberPageLinks) return
     const header = headerRef.current
     const page = header.parentElement
     let frame
@@ -69,7 +60,7 @@ export default function PublicNavbar({ showClubLinks = false, showMemberPageLink
       window.removeEventListener('resize', scheduleUpdate)
       page.style.removeProperty('--club-anchor-offset')
     }
-  }, [onClubHome, pathname, showMemberPageLinks])
+  }, [pathname, showMemberPageLinks])
 
   return (
     <header ref={headerRef} className="sticky top-[var(--back-navigation-height,0px)] z-40 border-b border-accent/30 bg-cream/90 backdrop-blur print:hidden">
@@ -93,7 +84,7 @@ export default function PublicNavbar({ showClubLinks = false, showMemberPageLink
       {showMemberPageLinks && <MemberNavigation
         label="Club navigation"
         links={links}
-        activeTab={onClubHome ? (visibleSection && `${clubPath}#${visibleSection}`) : pathname}
+        activeTab={visibleSection && `${pathname}#${visibleSection}`}
       />}
     </header>
   )

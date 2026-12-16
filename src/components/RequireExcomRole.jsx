@@ -1,4 +1,4 @@
-import LoadingSkeleton from './LoadingSkeleton.jsx'
+import ProtectedPageSkeleton from './ProtectedPageSkeleton.jsx'
 import { Navigate } from 'react-router-dom'
 import { useAuth } from '../lib/AuthContext.jsx'
 import { hasExcomRole } from '../lib/mockAuth.js'
@@ -8,7 +8,7 @@ export default function RequireExcomRole({ role, children }) {
 
   if (loading) {
     return (
-      <LoadingSkeleton label="Loading your account" />
+      <ProtectedPageSkeleton />
     )
   }
   if (!account || account.status !== 'approved') {

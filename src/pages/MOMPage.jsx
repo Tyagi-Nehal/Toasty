@@ -80,6 +80,7 @@ function emptyTtSpeaker() {
 
 export default function MOMPage() {
   const [meetings, setMeetings] = useState([])
+  const [loadingMeetings, setLoadingMeetings] = useState(true)
   const [activeMeetingId, setActiveMeetingId] = useState(null)
   const [mom, setMom] = useState(null)
   const [submitted, setSubmitted] = useState(false)
@@ -90,7 +91,7 @@ export default function MOMPage() {
       setMeetings(fetched)
       const upcoming = defaultAgendaMeeting(fetched)
       setActiveMeetingId((prev) => prev ?? upcoming?.id ?? fetched[fetched.length - 1]?.id ?? null)
-    }).catch((err)=>setLoadError(err.message))
+    }).catch((err) => setLoadError(err.message)).finally(() => setLoadingMeetings(false))
   }, [])
 
   useEffect(() => {
@@ -180,9 +181,10 @@ export default function MOMPage() {
   if (!activeMeeting || !mom) {
     return (
       <MemberLayout>
-        <div className="flex min-h-[50vh] items-center justify-center">
-          {loadError ? <p role="alert" className="text-sm text-red-800">{loadError}</p> : <LoadingSkeleton layout="agenda" label="Loading minutes editor" />}
-        </div>
+        {loadError ? <p role="alert" className="mx-auto max-w-3xl px-4 py-10 text-sm text-red-800">{loadError}</p>
+          : !loadingMeetings && !activeMeeting
+            ? <p className="mx-auto max-w-3xl px-4 py-10 text-sm text-ink/60">No meetings are scheduled yet.</p>
+            : <LoadingSkeleton layout="minutes" width="max-w-3xl" label="Loading minutes editor" />}
       </MemberLayout>
     )
   }

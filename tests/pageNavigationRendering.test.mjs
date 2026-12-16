@@ -136,3 +136,44 @@ test('member navbar keeps one parent tab active on officer, profile, and meeting
   assert.equal(activeHref('/invited-meetings/42', { meetingId:42, view:'dashboard', path, meetings:[{ id:42 }] }), path(42,'dashboard'))
   assert.equal(activeHref(path(42,'attendance'), { meetingId:42, view:'attendance', path, meetings:[{ id:42 }] }), path(42,'attendance'))
 })
+
+test('speaker-only assignments render an empty introductions panel', async () => {
+  const { default: MeetingRoleBriefing } = await server.ssrLoadModule('/src/components/MeetingRoleBriefing.jsx')
+  const render = (myRoleIds, cancelled = false) => renderToStaticMarkup(
+    createElement(MeetingRoleBriefing, { meeting: { id: 42, myRoleIds, cancelled } }),
+  )
+  assert.match(render(['speaker-1']), /You won’t be introducing anyone at this meeting/)
+  assert.doesNotMatch(render(['speaker-1']), /Loading meeting introductions|Speech title/)
+  assert.match(render(['speaker-1', 'tmod']), /Loading meeting introductions/)
+  assert.match(render(['evaluator-1']), /Loading meeting introductions/)
+  assert.equal(render(['speaker-1'], true), '')
+  assert.equal(render([]), '')
+})
+
+test('data-loading views reserve the same width and card layout as their pages', () => {
+  const account = {
+    name: 'Navigation Test', email: 'nav@example.test', status: 'approved',
+    clubId: 'test-club', excomRoles: ['VPM'],
+  }
+  globalThis.__navigationAccount = account
+  memory.set('toasty_mock_account', JSON.stringify(account))
+
+  function render(path) {
+    return renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: [path] }, createElement(App)))
+  }
+
+  for (const [path, label, shape] of [
+    ['/club/test-club', 'Loading club', /lg:grid-cols-6/],
+    ['/excom-dashboard', 'Loading members', /mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3/],
+    ['/minutes', 'Loading minutes', /max-w-3xl/],
+    ['/attendance-log', 'Loading attendance', /max-w-2xl/],
+    ['/photos', 'Loading photos', /aspect-video/],
+    ['/achievements', 'Loading achievements', /sm:grid-cols-2/],
+    ['/pathways', 'Loading Pathways', /max-w-4xl/],
+  ]) {
+    const html = render(path)
+    assert.ok(html.includes(label), path)
+    assert.match(html, /skeleton-shimmer/, path)
+    assert.match(html, shape, path)
+  }
+})

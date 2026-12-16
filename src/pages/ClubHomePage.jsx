@@ -14,6 +14,8 @@ import {
 } from 'lucide-react'
 import PublicNavbar from '../components/PublicNavbar.jsx'
 import Footer from '../components/Footer.jsx'
+import ClubMentors from '../components/ClubMentors.jsx'
+import ClubExcom from '../components/ClubExcom.jsx'
 import JoinClubModal from '../components/JoinClubModal.jsx'
 import PhotoLightbox from '../components/PhotoLightbox.jsx'
 import { getClubById } from '../lib/mockClubRegistry.js'
@@ -32,6 +34,45 @@ const TINTS = [
 ]
 
 const heroActionClass = 'flex items-center gap-2 rounded-full bg-cream px-6 py-3 text-sm font-semibold text-primary shadow-md shadow-ink/10 transition hover:bg-white disabled:opacity-50'
+
+const heroContentClass = 'relative mx-auto max-w-6xl px-4 pt-32 pb-32 sm:px-6 sm:pt-36 sm:pb-36'
+const clubInfoClass = 'relative z-10 mx-auto -mt-14 max-w-5xl px-4 sm:px-6'
+const clubInfoGridClass = 'grid grid-cols-2 gap-3 rounded-3xl bg-white p-5 shadow-xl shadow-ink/10 sm:grid-cols-3 sm:p-6 lg:grid-cols-6'
+
+function ClubHomeSkeleton({ signedIn }) {
+  return (
+    <div role="status">
+      <span className="sr-only">Loading club</span>
+      <div aria-hidden="true">
+        <div className="bg-accent/15">
+          <div className={heroContentClass}>
+            <div className="skeleton-shimmer h-7 w-40 rounded-full" />
+            <div className="mt-4 max-w-3xl space-y-1">
+              <div className="skeleton-shimmer h-9 w-2/3 rounded-lg sm:h-12" />
+              <div className="skeleton-shimmer h-9 w-4/5 rounded-lg sm:h-12" />
+            </div>
+            <div className="skeleton-shimmer mt-3 h-6 w-full max-w-md rounded" />
+            <div className="mt-8 flex flex-wrap gap-3">
+              {!signedIn && <div className="skeleton-shimmer h-11 w-28 rounded-full" />}
+              <div className="skeleton-shimmer h-11 w-56 max-w-full rounded-full" />
+            </div>
+          </div>
+        </div>
+        <div className={clubInfoClass}>
+          <div className={clubInfoGridClass}>
+            {Array.from({ length: 6 }, (_, tile) => <div key={tile} className="flex flex-col items-center gap-2">
+              <div className="skeleton-shimmer size-11 rounded-2xl" />
+              <div className="space-y-1">
+                <div className="skeleton-shimmer mx-auto h-3 w-10 rounded" />
+                <div className="skeleton-shimmer h-4 w-20 rounded" />
+              </div>
+            </div>)}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
 
 // "Our Story" and "Achievements" are both VPPR-authored, repeatable
 // photo + title + text blocks — same layout for both, per request.
@@ -138,7 +179,7 @@ export default function ClubHomePage() {
     return (
       <div className="min-h-screen bg-cream">
         <PublicNavbar showMemberPageLinks />
-        <p className="px-4 py-10 text-center text-sm text-ink/50">Loading club...</p>
+        <ClubHomeSkeleton signedIn={Boolean(account)} />
       </div>
     )
   }
@@ -153,12 +194,6 @@ export default function ClubHomePage() {
             We couldn't find a club with that name. Try searching again from
             the home page.
           </p>
-          <Link
-            to="/"
-            className="rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-cream shadow-md shadow-primary/20 transition hover:bg-primary-dark"
-          >
-            Back to home
-          </Link>
         </div>
       </div>
     )
@@ -207,7 +242,7 @@ export default function ClubHomePage() {
           <div className="absolute inset-0 bg-gradient-to-br from-primary to-primary-dark" />
         )}
 
-        <div className="relative mx-auto max-w-6xl px-4 pt-32 pb-32 sm:px-6 sm:pt-36 sm:pb-36">
+        <div className={heroContentClass}>
           <span className="inline-flex items-center gap-2 rounded-full bg-cream/20 px-4 py-1.5 text-xs font-semibold uppercase tracking-wide text-cream backdrop-blur-sm">
             Toastmasters Club
           </span>
@@ -251,8 +286,8 @@ export default function ClubHomePage() {
       </section>
 
       {/* Floating info card, overlapping the hero's bottom edge */}
-      <div className="relative z-10 mx-auto -mt-14 max-w-5xl px-4 sm:px-6">
-        <div className="grid grid-cols-2 gap-3 rounded-3xl bg-white p-5 shadow-xl shadow-ink/10 sm:grid-cols-3 sm:p-6 lg:grid-cols-6">
+      <div className={clubInfoClass}>
+        <div className={clubInfoGridClass}>
           {infoTiles.map((tile, i) => (
             <div key={tile.label} className="flex flex-col items-center gap-2 text-center">
               <span className={`flex h-11 w-11 items-center justify-center rounded-2xl ${TINTS[i % TINTS.length]}`}>
@@ -283,6 +318,8 @@ export default function ClubHomePage() {
           emptyMessage="No achievements added yet."
           onPhotoClick={setLightboxUrl}
         />
+        <ClubMentors key={`mentors-${club.id}`} clubId={club.id} />
+        <ClubExcom key={`excom-${club.id}`} club={club} />
       </div>
 
       <Footer />

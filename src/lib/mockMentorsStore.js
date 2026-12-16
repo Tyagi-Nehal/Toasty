@@ -1,5 +1,5 @@
 // VPPR-managed mentors list (supabase/schema.sql: club_mentors), shown
-// on the public /mentors page and the member's own profile. Replaces
+// on the public club page and the member's own profile. Replaces
 // src/data/mentors.js, a hardcoded static file that always stayed empty
 // since there was never an admin UI to fill it in.
 
@@ -34,10 +34,6 @@ function toMentor(row) {
   }
 }
 
-// clubId optional — the public /mentors page has no real per-club
-// routing yet (same reasoning as getExcomProfiles in mockPhotoStore.js),
-// so it calls this unfiltered; the authenticated VPPR editor passes its
-// own club.
 export async function getMentors(clubId) {
   let query = supabase.from('club_mentors').select('*').order('created_at', { ascending: true })
   if (clubId) query = query.eq('club_id', clubId)

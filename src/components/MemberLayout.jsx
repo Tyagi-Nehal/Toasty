@@ -146,13 +146,6 @@ function MemberLayoutFrame({ children, guestMeeting = null, notificationsFeed })
   })
   const { notifications, markNotificationsRead, refreshLocal, readError } = notificationsFeed ?? ownFeed
   const unreadCount = notifications.filter((n) => !n.read).length
-  // Straight back to this member's own club page, not a hardcoded
-  // "whichever club happens to be first" — was getApprovedClubs()[0]
-  // before club_id existed on the account, which meant a second club's
-  // members would land on the first club's page instead of their own.
-  // Falls back to '/' (the generic "find your club" landing page) while
-  // still loading or for an account with no club on file yet.
-  const clubHomeLink = guestMeeting ? '/invitations' : account?.clubId ? `/club/${account.clubId}` : '/'
   const isExcomMember = (account?.excomRoles?.length ?? 0) > 0
   const navLinks = invitation ? baseNavLinks.map((link)=>({...link,to:invitation.path(invitation.meetingId,link.to === '/attendance-log' ? 'attendance' : link.to === '/dashboard' ? 'dashboard' : link.to.slice(1))})) : guestMeeting ? [{ to:'/invitations',label:'Invitations',icon:CalendarDays },...(guestMeeting === 'profile' ? [] : [{to:`/invited-meetings/${guestMeeting}/roles`,label:'Roles',icon:ClipboardList}])] : [
     ...baseNavLinks,
@@ -267,7 +260,7 @@ function MemberLayoutFrame({ children, guestMeeting = null, notificationsFeed })
               memberTab={activeTab}
               invitedDashboard={invitation?.path(invitation.meetingId, 'dashboard')}
             />}
-            <Logo to={clubHomeLink} />
+            <Logo />
           </div>
         </div>
 

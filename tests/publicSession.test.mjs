@@ -17,7 +17,7 @@ const server=await createServer({configFile:false,cacheDir:'node_modules/.cache/
 after(async()=>{await server.close();delete globalThis.__publicSession})
 const {default:PublicNavbar}=await server.ssrLoadModule('/src/components/PublicNavbar.jsx')
 const {signOutAccount}=await server.ssrLoadModule('/src/lib/sessionActions.js')
-const render=(props={})=>renderToStaticMarkup(createElement(MemoryRouter,null,createElement(PublicNavbar,{showClubLinks:true,...props})))
+const render=(props={})=>renderToStaticMarkup(createElement(MemoryRouter,{initialEntries:['/club/test-club']},createElement(PublicNavbar,{showClubLinks:true,...props})))
 
 test('public navigation puts account actions in one menu and keeps club sections separate', () => {
  for (const status of ['approved', 'guest']) {
@@ -25,12 +25,13 @@ test('public navigation puts account actions in one menu and keeps club sections
   const html = render({ showMemberPageLinks: true })
   const menuId = html.match(/aria-label="Account menu" aria-controls="([^"]+)"/)[1]
   const menu = html.slice(html.indexOf(`id="${menuId}"`), html.indexOf('aria-label="Club navigation"'))
-  assert.match(menu, /My invitations.*My dashboard.*My Profile.*Log out/)
+  assert.match(menu, /My invitations.*My dashboard.*My profile.*Log out/)
   assert.equal(menu.includes('href="/feedback"'), status === 'approved')
   assert.doesNotMatch(html, /href="\/login"/)
   const clubNav = html.split('aria-label="Club navigation"')[1]
-  assert.match(clubNav, /Our Story.*Achievements.*Meet Our Mentors.*Meet Our ExCom.*Meet Our Past ExCom/)
-  assert.doesNotMatch(clubNav, /My invitations|My dashboard|Log out/)
+  assert.match(clubNav, /Our Story.*Achievements.*Meet Our Mentors.*Meet Our ExCom/)
+  assert.match(clubNav, /href="\/club\/test-club#mentors".*href="\/club\/test-club#excom"/)
+  assert.doesNotMatch(clubNav, /My invitations|My dashboard|Log out|Past ExCom/)
  }
  globalThis.__publicSession.account = null
  assert.match(render(), /href="\/login"/)

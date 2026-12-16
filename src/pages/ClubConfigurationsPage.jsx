@@ -61,7 +61,6 @@ export default function ClubConfigurationsPage() {
   return (
     <MemberLayout>
       <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-10">
-        <Link to="/excom-dashboard" className="text-sm font-semibold text-primary">← ExCom dashboard</Link>
         <h1 className="mt-4 text-2xl font-extrabold text-ink sm:text-3xl">Club Configurations</h1>
         <p className="mt-1 text-sm text-ink/60">Manage how members plan and book meetings in your club.</p>
         <section className="mt-6 rounded-3xl border border-accent/30 bg-white p-6">
@@ -69,7 +68,24 @@ export default function ClubConfigurationsPage() {
           <p className="mt-2 text-sm text-ink/60">Set the default time for each segment when generating an agenda.</p>
           <Link to="/club-configurations/agenda-defaults" className="mt-4 inline-block rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-cream">Change agenda defaults</Link>
         </section>
-        {loading ? <LoadingSkeleton compact layout="form" label="Loading configurations" /> : (
+        {loading ? <LoadingSkeleton compact spacing="mt-6" label="Loading configurations">
+          <div className="rounded-3xl border border-accent/30 bg-white p-6">
+            {[0, 1].map((group) => <div key={group} className={group ? 'mt-7' : ''}>
+              <div className="skeleton-shimmer h-7 w-36 rounded" />
+              <div className="skeleton-shimmer mt-4 h-5 w-56 max-w-full rounded" />
+              <div className="skeleton-shimmer mt-2 h-[38px] w-full max-w-xs rounded-lg" />
+              <div className="skeleton-shimmer mt-3 h-5 w-4/5 rounded" />
+              <div className="skeleton-shimmer mt-2 h-4 w-2/3 rounded" />
+            </div>)}
+            <div className="skeleton-shimmer mt-7 h-7 w-44 rounded" />
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              {[0, 1].map((field) => <div key={field} className="space-y-2"><div className="skeleton-shimmer h-5 w-28 rounded" /><div className="skeleton-shimmer h-[38px] rounded-lg" /></div>)}
+            </div>
+            <div className="skeleton-shimmer mt-3 h-5 w-4/5 rounded" />
+            <div className="skeleton-shimmer mt-2 h-4 w-2/3 rounded" />
+            <div className="skeleton-shimmer mt-5 h-10 w-44 rounded-full" />
+          </div>
+        </LoadingSkeleton> : (
           <form onSubmit={save} className="mt-6 rounded-3xl border border-accent/30 bg-white p-6">
             <h2 className="text-lg font-bold text-ink">Meeting bookings</h2>
             <label htmlFor="booking-meeting-count" className="mt-4 block text-sm font-medium text-ink">Upcoming meetings open for booking</label>

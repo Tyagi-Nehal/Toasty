@@ -37,6 +37,10 @@ export default function AttendancePage() {
     getRecentMeetingsForAttendance(500).then((meetings) => {
       setRecentMeetings(meetings)
       setActiveMeetingId((prev) => prev ?? defaultAgendaMeeting(meetings)?.id ?? null)
+      if (!meetings.length) setLoading(false)
+    }).catch((error) => {
+      setLoadError(error.message)
+      setLoading(false)
     })
     // Informational only — attendance still can't be taken for a meeting
     // that hasn't happened yet, this just shows what's coming up.
@@ -91,7 +95,7 @@ export default function AttendancePage() {
     }
   }
 
-  if (recentMeetings.length === 0 && !loading) {
+  if (recentMeetings.length === 0 && !loading && !loadError) {
     return (
       <MemberLayout>
         <div className="mx-auto max-w-2xl px-4 py-8 sm:px-6 sm:py-10">

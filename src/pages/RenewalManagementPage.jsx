@@ -1,4 +1,3 @@
-import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import { useEffect, useState } from 'react'
 import { Wallet, History, CalendarClock, Save } from 'lucide-react'
 import MemberLayout from '../components/MemberLayout.jsx'
@@ -264,7 +263,14 @@ export default function RenewalManagementPage() {
                 </tr>
               </thead>
               <tbody>
-                {loadingRoster && <tr><td colSpan={3} className="p-3"><LoadingSkeleton compact layout="table" label="Loading renewal roster" /></td></tr>}
+                {loadingRoster && <>
+                  <tr className="sr-only"><td colSpan={3} role="status">Loading renewal roster</td></tr>
+                  {[0, 1, 2, 3, 4].map((row) => <tr key={row} aria-hidden="true" className="border-b border-accent/10 last:border-0">
+                    <td className="px-4 py-3"><div className="flex items-center gap-2.5"><div className="skeleton-shimmer size-7 rounded-full" /><div className="skeleton-shimmer h-4 w-28 rounded" /></div></td>
+                    <td className="px-4 py-3"><div className="skeleton-shimmer h-8 w-32 rounded-lg" /></td>
+                    <td className="px-4 py-3"><div className="skeleton-shimmer h-8 w-24 rounded-lg" /></td>
+                  </tr>)}
+                </>}
                 {rosterLoadError && <tr><td colSpan={3} className="p-3 text-red-800" role="alert">Could not load the roster. Reload to try again.</td></tr>}
                 {visible.map((member) => {
                   const display = getEffective(member)

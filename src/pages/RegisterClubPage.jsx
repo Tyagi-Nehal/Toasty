@@ -115,12 +115,6 @@ export default function RegisterClubPage() {
               approved, {form.clubName || 'your club'} will appear in "Find
               your club" on the home page.
             </p>
-            <Link
-              to="/"
-              className="mt-2 rounded-full bg-primary px-6 py-2.5 text-sm font-semibold text-cream shadow-md shadow-primary/20 transition hover:bg-primary-dark"
-            >
-              Back to home
-            </Link>
           </div>
         ) : (
           <>

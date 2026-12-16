@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabaseClient.js'
@@ -57,7 +58,7 @@ export default function PublicPollPage() {
     <h1 className="text-2xl font-extrabold text-ink">{poll?.clubName ?? 'Toasty'} — Voting poll</h1>
     <p className="mt-2 text-ink/60">{poll?.meetingLabel}</p>
     {error && <p role="alert" className="my-4 text-red-700">{error}</p>}
-    {loading ? <p className="mt-6">Loading…</p> : submitted ? <p role="status" className="mt-6 font-semibold">Thank you! Your vote has been recorded.</p>
+    {loading ? <LoadingSkeleton compact spacing="mt-6" layout="form" label="Loading voting categories" /> : submitted ? <p role="status" className="mt-6 font-semibold">Thank you! Your vote has been recorded.</p>
       : !poll?.isOpen ? <p className="mt-6">This poll is closed or has not been released. Ask the SAA for the current QR code.</p>
       : !categories.length ? <p className="mt-6">The SAA has not added candidates yet.</p>
       : <form onSubmit={submit} className="mt-6 space-y-5">

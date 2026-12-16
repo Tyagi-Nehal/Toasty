@@ -1,6 +1,5 @@
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import MemberLayout from '../components/MemberLayout.jsx'
 import { getClubConfigurations, saveAgendaDefaults } from '../lib/clubConfigurations.js'
 import { AGENDA_SEGMENTS, isAgendaDurations } from '../lib/agendaDefaults.js'
@@ -28,11 +27,20 @@ export default function AgendaDefaultsPage() {
   }
   return <MemberLayout>
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-10">
-      <Link to="/club-configurations" className="text-sm font-semibold text-primary">← Club Configurations</Link>
       <h1 className="mt-4 text-2xl font-extrabold text-ink">Agenda Defaults</h1>
       <p className="mt-2 text-sm text-ink/60">Durations apply when generating or resetting an agenda. Existing agendas keep their timings until you regenerate them.</p>
       <p className="mt-2 text-sm text-ink/60">Opening networking starts before the regular meeting time by its configured duration. Speaker segments repeat for each speaker on the role board.</p>
-      {!durations && !error && <LoadingSkeleton compact layout="form" label="Loading agenda defaults" />}
+      {!durations && !error && <LoadingSkeleton compact spacing="mt-6" label="Loading agenda defaults">
+        <div className="rounded-3xl border border-accent/30 bg-white p-6">
+          <div className="grid gap-5 sm:grid-cols-2">
+            {AGENDA_SEGMENTS.map(({ key, label }) => <div key={key} className="text-sm font-medium text-ink">
+              {label} <span className="text-ink/50">(minutes)</span>
+              <div className="skeleton-shimmer mt-2 h-[38px] rounded-lg" />
+            </div>)}
+          </div>
+          <div className="skeleton-shimmer mt-6 h-10 w-44 rounded-full" />
+        </div>
+      </LoadingSkeleton>}
       {durations && <form onSubmit={save} className="mt-6 rounded-3xl border border-accent/30 bg-white p-6">
         <div className="grid gap-5 sm:grid-cols-2">
           {AGENDA_SEGMENTS.map(({ key, label }) => <label key={key} htmlFor={`duration-${key}`} className="text-sm font-medium text-ink">

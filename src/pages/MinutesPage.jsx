@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import { useInvitation } from '../lib/InvitationContext.jsx'
 import MeetingDateSelect from '../components/MeetingDateSelect.jsx'
 import { defaultAgendaMeeting } from '../lib/agendaDetails.js'
@@ -55,28 +56,36 @@ export default function MinutesPage() {
   const [published, setPublished] = useState([])
   const [activeMeetingId, setActiveMeetingId] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
 
   useEffect(() => {
+    let active = true
+    setLoading(true)
+    setLoadError(false)
     ;(invitedMeetings ? Promise.resolve(invitedMeetings) : getMeetings()).then(async (meetings) => {
       const submittedByMeetingId = await getAllSubmittedMOMs(invitedMeetings?.map((meeting)=>meeting.id))
+      if (!active) return
       const withMom = meetings
         .filter((m) => invitedMeetings || !m.cancelled && submittedByMeetingId[m.id])
         .map((m) => ({ meeting: m, mom: submittedByMeetingId[m.id] }))
         .sort((a, b) => (a.meeting.date || "").localeCompare(b.meeting.date || ""))
       setPublished(withMom)
       setActiveMeetingId((prev) => prev ?? invitedId ?? defaultAgendaMeeting(withMom.map(({ meeting }) => meeting))?.id ?? null)
-      setLoading(false)
-    })
+    }).catch(() => { if (active) setLoadError(true) })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
   }, [invitedMeetings, invitedId])
 
   if (loading) {
     return (
       <MemberLayout>
-        <div className="flex min-h-[50vh] items-center justify-center">
-          <p className="text-sm text-ink/50">Loading...</p>
-        </div>
+        <LoadingSkeleton layout="minutes" width="max-w-3xl" label="Loading minutes" />
       </MemberLayout>
     )
+  }
+
+  if (loadError) {
+    return <MemberLayout><p role="alert" className="mx-auto max-w-3xl px-4 py-10 text-sm text-red-700">Could not load the minutes. Reload the page to try again.</p></MemberLayout>
   }
 
   const active = published.find((p) => p.meeting.id === activeMeetingId)

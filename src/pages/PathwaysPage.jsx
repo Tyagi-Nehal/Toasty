@@ -137,7 +137,7 @@ export default function PathwaysPage({ manage = false }) {
   useEffect(() => {
     let stopped = false
     setDetails({ entries: [], history: [] })
-    if (!pathId) return
+    if (!pathId) { setDetailsLoading(false); return }
     setDetailsLoading(true)
     getPathwayDetails(pathId).then((result) => { if (!stopped) setDetails(result) })
       .catch((failure) => { if (!stopped) setError(failure.message) })
@@ -161,7 +161,12 @@ export default function PathwaysPage({ manage = false }) {
     <p className="mt-2 text-sm text-ink/60">Your club’s progress record. Official level approvals and awards are managed separately in Toastmasters Base Camp.</p>
     {canEdit && <label className="mt-5 block text-sm font-semibold">Member<select value={memberId} disabled={!!editor} onChange={(e) => { setMemberId(e.target.value); setPathId(''); setPaths([]) }} className={inputClass}><option value="">Choose a member</option>{members.map((member) => <option key={member.id} value={member.id}>{member.name} ({member.email})</option>)}</select></label>}
     {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error} <button onClick={() => setRevision((value) => value + 1)} className="underline">Reload records</button></p>}
-    {loading ? <LoadingSkeleton compact layout="form" label="Loading Pathways" /> : <>
+    {loading ? <LoadingSkeleton compact spacing="mt-5" label="Loading Pathways">
+      <div className="flex gap-2"><div className="skeleton-shimmer h-10 w-36 rounded-xl" /><div className="skeleton-shimmer h-10 w-28 rounded-xl" /></div>
+      <div className="mt-6 space-y-3 rounded-3xl border border-accent/30 bg-white p-5">
+        <div className="skeleton-shimmer h-7 w-52 rounded" /><div className="skeleton-shimmer h-6 w-36 rounded" /><div className="skeleton-shimmer h-4 w-48 rounded" />
+      </div>
+    </LoadingSkeleton> : <>
       <div className="mt-5 flex flex-wrap gap-2">{paths.map((item) => <button key={item.id} disabled={!!editor} onClick={() => setPathId(item.id)} className={`rounded-xl border px-4 py-2 text-sm font-semibold ${item.id === pathId ? 'border-primary bg-primary/10 text-primary' : 'border-accent/30 bg-white'}`}>{item.path_name}</button>)}
         {canEdit && memberId && <button disabled={!!editor} onClick={() => setEditor({ kind: 'path' })} className={buttonClass}><Plus size={16} />Add path</button>}
       </div>
@@ -176,7 +181,11 @@ export default function PathwaysPage({ manage = false }) {
           <p className="mt-3 text-xs text-ink/50">Last updated by {path.updated_by} · {new Date(path.updated_at).toLocaleDateString()}</p>
         </section>
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3"><h2 className="font-bold">Projects and speeches</h2>{canEdit && <button disabled={!!editor || detailsLoading} onClick={() => setEditor({ kind: 'entry' })} className={buttonClass}><Plus size={16} />Add progress</button>}</div>
-        {detailsLoading ? <p className="mt-4">Loading progress…</p> : levels.map((level) => <section key={level} className="mt-4 rounded-2xl border border-accent/30 bg-white p-5">
+        {detailsLoading ? <LoadingSkeleton compact label="Loading pathway progress">
+          {levels.map((level) => <div key={level} className="space-y-2 rounded-2xl border border-accent/30 bg-white p-5">
+            <div className="skeleton-shimmer h-6 w-16 rounded" /><div className="skeleton-shimmer h-5 w-28 rounded" />
+          </div>)}
+        </LoadingSkeleton> : levels.map((level) => <section key={level} className="mt-4 rounded-2xl border border-accent/30 bg-white p-5">
           <h3 className="font-bold">Level {level}</h3>
           {!details.entries.some((entry) => entry.level === level) && <p className="mt-2 text-sm text-ink/50">No records yet.</p>}
           {details.entries.filter((entry) => entry.level === level).map((entry) => <article key={entry.id} className="mt-3 border-t border-accent/20 pt-3">

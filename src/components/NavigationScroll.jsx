@@ -24,7 +24,6 @@ export default function NavigationScroll() {
     let restoring = false
 
     function remember() {
-      if (restoring) return
       const position = { top: window.scrollY, left: window.scrollX }
       positions.current.set(key, position)
       positions.current.set(page, position)
@@ -36,11 +35,21 @@ export default function NavigationScroll() {
       restoring = false
     }
 
+    function handleScroll() {
+      if (!restoring) remember()
+    }
+
+    function handleKeyDown(event) {
+      if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)) stopRestoring()
+    }
+
     function restore() {
       const anchor = !target && hash && document.getElementById(hash.slice(1))
       if (anchor) {
+        // Content above an anchor can change size after its first paint.
+        // Keep the anchor aligned until the user starts scrolling.
         anchor.scrollIntoView({ behavior: 'instant' })
-        stopRestoring()
+        remember()
       } else if (target) {
         window.scrollTo({ ...target, behavior: 'instant' })
         if (Math.abs(window.scrollY - target.top) < 2) stopRestoring()
@@ -58,14 +67,16 @@ export default function NavigationScroll() {
       restore()
     }
     remember()
-    window.addEventListener('scroll', remember, { passive: true })
+    window.addEventListener('scroll', handleScroll, { passive: true })
     window.addEventListener('wheel', stopRestoring, { passive: true })
-    window.addEventListener('touchstart', stopRestoring, { passive: true })
+    window.addEventListener('pointerdown', stopRestoring, { passive: true })
+    window.addEventListener('keydown', handleKeyDown)
     return () => {
       stopRestoring()
-      window.removeEventListener('scroll', remember)
+      window.removeEventListener('scroll', handleScroll)
       window.removeEventListener('wheel', stopRestoring)
-      window.removeEventListener('touchstart', stopRestoring)
+      window.removeEventListener('pointerdown', stopRestoring)
+      window.removeEventListener('keydown', handleKeyDown)
     }
   }, [action, hash, key, pathname, search])
 

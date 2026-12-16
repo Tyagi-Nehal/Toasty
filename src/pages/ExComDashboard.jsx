@@ -1,4 +1,3 @@
-import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import {
   Activity,
   CalendarDays,
@@ -104,7 +103,21 @@ const quickActionsByRole = [
   },
 ]
 
-export default function ExComDashboard() {
+const rosterGrid = 'mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3'
+const rosterTile = 'flex items-center gap-2.5 rounded-2xl border border-accent/20 p-3'
+
+function RosterSkeleton() {
+  return <div role="status" className={rosterGrid}>
+    <span className="sr-only">Loading members</span>
+    {[0, 1, 2].map((row) => <div key={row} aria-hidden="true" className={rosterTile}>
+      <div className="skeleton-shimmer size-7 shrink-0 rounded-full" />
+      <div className="skeleton-shimmer h-4 w-24 min-w-0 rounded" />
+      <div className="skeleton-shimmer h-5 w-12 shrink-0 rounded-full" />
+    </div>)}
+  </div>
+}
+
+export default function ExComDashboard({ loadingAccount = false } = {}) {
   const account = getAccount()
   const [pendingSignupsCount, setPendingSignupsCount] = useState(0)
   const [loadingMeeting, setLoadingMeeting] = useState(true)
@@ -112,32 +125,41 @@ export default function ExComDashboard() {
   const [meetingLoadError, setMeetingLoadError] = useState(false)
   const [rosterLoadError, setRosterLoadError] = useState(false)
   const [upcomingMeeting, setUpcomingMeeting] = useState(null)
-  const [recentActivity, setRecentActivity] = useState(() => getRecentActivity())
+  const [recentActivity] = useState(() => loadingAccount ? [] : getRecentActivity())
   const [members, setMembers] = useState([])
   const [pendingRenewalsCount, setPendingRenewalsCount] = useState(0)
   const [unreadFeedbackCount, setUnreadFeedbackCount] = useState(0)
-  const canSeeMembers = hasExcomRole('VPM') || hasExcomRole('Treasurer')
+  const isVPM = hasExcomRole('VPM')
+  const isTreasurer = hasExcomRole('Treasurer')
+  const isPresident = hasExcomRole('President')
+  const canSeeMembers = isVPM || isTreasurer
+  const clubId = account?.clubId
+  const [loadingApprovals, setLoadingApprovals] = useState(true)
+  const [loadingFeedback, setLoadingFeedback] = useState(true)
 
   useEffect(() => {
-    if (hasExcomRole('VPM')) {
-      getPendingSignups(account?.clubId).then((signups) => setPendingSignupsCount(signups.length))
+    if (loadingAccount || !clubId) return
+    if (isVPM) {
+      getPendingSignups(clubId).then((signups) => setPendingSignupsCount(signups.length))
+        .catch(() => setPendingSignupsCount('—')).finally(() => setLoadingApprovals(false))
     }
     getMeetings().then((meetings) => {
       const upcoming = findNextActiveMeeting(meetings)
       setUpcomingMeeting(upcoming ?? meetings[meetings.length - 1] ?? null)
     }).catch(() => setMeetingLoadError(true)).finally(() => setLoadingMeeting(false))
     if (canSeeMembers) {
-      getRosterWithStatus(account?.clubId).then((list) => {
+      getRosterWithStatus(clubId).then((list) => {
         setMembers(list)
         setPendingRenewalsCount(list.filter((m) => m.paymentStatus !== 'paid').length)
       }).catch(() => setRosterLoadError(true)).finally(() => setLoadingRoster(false))
     }
-    if (hasExcomRole('President')) {
+    if (isPresident) {
       getAllFeedback().then((items) => setUnreadFeedbackCount(items.filter((f) => !f.read).length))
+        .catch(() => setUnreadFeedbackCount('—')).finally(() => setLoadingFeedback(false))
     }
-  }, [])
+  }, [loadingAccount, clubId, canSeeMembers, isPresident, isVPM])
 
-  if (!account?.excomRoles?.length) {
+  if (!loadingAccount && !account?.excomRoles?.length) {
     return <Navigate to="/dashboard" replace />
   }
 
@@ -150,6 +172,7 @@ export default function ExComDashboard() {
   const overviewCards = [
     {
       key: 'meeting',
+      loading: loadingMeeting,
       show: true,
       to: '/role-management',
       icon: CalendarDays,
@@ -161,16 +184,18 @@ export default function ExComDashboard() {
     },
     {
       key: 'renewals',
-      show: hasExcomRole('Treasurer'),
+      show: isTreasurer,
+      loading: loadingRoster,
       to: '/renewals',
       icon: Wallet,
       label: 'Pending Renewals',
-      value: pendingRenewalsCount,
+      value: rosterLoadError ? '—' : pendingRenewalsCount,
       sub: 'awaiting confirmation',
     },
     {
       key: 'approvals',
-      show: hasExcomRole('VPM'),
+      show: isVPM,
+      loading: loadingApprovals,
       to: '/approvals',
       icon: UserCheck2,
       label: 'Pending Approvals',
@@ -179,7 +204,8 @@ export default function ExComDashboard() {
     },
     {
       key: 'feedback',
-      show: hasExcomRole('President'),
+      show: isPresident,
+      loading: loadingFeedback,
       to: '/feedback-inbox',
       icon: MessageSquare,
       label: 'Unread Feedback',
@@ -202,11 +228,11 @@ export default function ExComDashboard() {
           Welcome back, {firstName}. Here's the club at a glance.
         </p>
 
-        <MonthlyWinnersBanner />
+        {!loadingAccount && <MonthlyWinnersBanner />}
 
         {/* Overview cards */}
         <div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {overviewCards.map(({ key, to, icon: Icon, label, value, sub }) => (
+          {overviewCards.map(({ key, to, icon: Icon, label, value, sub, loading }) => (
             <Link
               key={key}
               to={to}
@@ -215,16 +241,16 @@ export default function ExComDashboard() {
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent/20 text-primary">
                 <Icon size={19} />
               </div>
-              {key === 'meeting' && loadingMeeting ? <div role="status" className="mt-4">
-                <span className="sr-only">Loading upcoming meeting</span>
-                <div aria-hidden="true" className="skeleton-shimmer h-7 w-36 rounded" />
-                <p className="mt-1 text-sm font-medium text-ink/70">{label}</p>
-                <div aria-hidden="true" className="skeleton-shimmer mt-1 h-4 w-28 rounded" />
-              </div> : <>
-              <p className="mt-3 text-2xl font-extrabold text-ink">{value}</p>
-              <p className="text-sm font-medium text-ink/70">{label}</p>
-              <p className="mt-0.5 text-xs text-ink/40">{sub}</p>
-              </>}
+              <div role={loading ? 'status' : undefined}>
+                {loading && <span className="sr-only">Loading {label.toLowerCase()}</span>}
+                <p className="mt-3 min-h-8 text-2xl leading-8 font-extrabold text-ink">
+                  {loading ? <span aria-hidden="true" className={`skeleton-shimmer inline-block h-6 max-w-full rounded align-middle ${key === 'meeting' ? 'w-36' : 'w-10'}`} /> : value}
+                </p>
+                <p className="text-sm font-medium text-ink/70">{label}</p>
+                <p className="mt-0.5 min-h-4 text-xs leading-4 text-ink/40">
+                  {loading ? <span aria-hidden="true" className="skeleton-shimmer inline-block h-3 w-28 max-w-full rounded align-middle" /> : sub}
+                </p>
+              </div>
             </Link>
           ))}
         </div>
@@ -288,6 +314,14 @@ export default function ExComDashboard() {
                   </li>
                 ))}
               </ul>
+            ) : loadingAccount ? (
+              <div role="status" className="mt-4 space-y-4">
+                <span className="sr-only">Loading recent activity</span>
+                {[0, 1, 2].map((row) => <div key={row} aria-hidden="true" className="space-y-1 border-l-2 border-accent/30 pl-3">
+                  <div className="skeleton-shimmer h-4 w-5/6 rounded" />
+                  <div className="skeleton-shimmer h-3 w-20 rounded" />
+                </div>)}
+              </div>
             ) : (
               <p className="mt-4 text-sm text-ink/50">No activity yet.</p>
             )}
@@ -303,11 +337,11 @@ export default function ExComDashboard() {
               Members
             </div>
             {members.length > 0 ? (
-              <div className="mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              <div className={rosterGrid}>
                 {members.map((m) => (
                   <div
                     key={m.email}
-                    className="flex items-center gap-2.5 rounded-2xl border border-accent/20 p-3"
+                    className={rosterTile}
                   >
                     <Avatar name={m.name} size={28} />
                     <span className="min-w-0 truncate text-sm font-medium text-ink">{m.name}</span>
@@ -322,7 +356,7 @@ export default function ExComDashboard() {
                 ))}
               </div>
             ) : (
-              loadingRoster ? <LoadingSkeleton compact label="Loading members" /> : <p className="mt-4 text-sm text-ink/70">{rosterLoadError ? 'Could not load members. Reload to try again.' : 'No members on the roster yet.'}</p>
+              loadingRoster ? <RosterSkeleton /> : <p className="mt-4 text-sm text-ink/70">{rosterLoadError ? 'Could not load members. Reload to try again.' : 'No members on the roster yet.'}</p>
             )}
           </div>
         )}
