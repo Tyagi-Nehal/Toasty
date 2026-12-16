@@ -1,5 +1,6 @@
 import ExplainedButton from '../components/ExplainedButton.jsx'
-import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
+import SkeletonText from '../components/SkeletonText.jsx'
+import { DEFAULT_ROLE_IDS, meetingRoleDefinitions } from '../data/roleCatalog.js'
 import MeetingRoleBriefing from '../components/MeetingRoleBriefing.jsx'
 import SpeechTitleForm from '../components/SpeechTitleForm.jsx'
 import { useInvitation } from '../lib/InvitationContext.jsx'
@@ -65,6 +66,78 @@ function StatusBadge({ role, roleId, isMine }) {
   )
 }
 
+function RoleCard({ role, isMine, loading = false, children }) {
+  return (
+    <div className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-white p-4 ${isMine ? 'border-primary/40' : 'border-accent/25'}`}>
+      <div className="min-w-0">
+        <p className="font-semibold text-ink">{loading ? <SkeletonText>{role.name}</SkeletonText> : role.name}</p>
+        <p className="text-sm text-ink/60">{loading ? <SkeletonText>{role.description}</SkeletonText> : role.description}</p>
+      </div>
+      <div className="flex items-center gap-3">{children}</div>
+    </div>
+  )
+}
+
+function RolesContent({
+  invitedView, bookingMeetingCount, configurationError, meetings, activeMeetingId, bookingMeetings,
+  onMeetingChange, loading = false, children,
+}) {
+  const bookingSummary = `Book a role in each of the next ${bookingMeetingCount ?? 0} upcoming meetings.`
+
+  return (
+    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-10"
+      role={loading ? 'status' : undefined} aria-label={loading ? 'Loading meeting roles' : undefined}>
+      <h1 className="text-2xl font-extrabold text-ink sm:text-3xl">
+        {invitedView ? 'Meeting Roles' : 'Select Your Role'}
+      </h1>
+      {invitedView || loading || bookingMeetingCount != null ? (
+        <p className="mt-1 text-sm text-ink/60">
+          {invitedView ? 'You are invited to these meetings. The VPE assigns guest roles.'
+            : loading ? <SkeletonText>{bookingSummary}</SkeletonText> : bookingSummary}
+        </p>
+      ) : null}
+      {configurationError && <p role="alert" className="mt-3 text-sm text-red-700">{configurationError}</p>}
+
+      <div className="mt-6 max-w-lg">
+        <label htmlFor="member-role-meeting-date" className="text-xs font-medium text-ink/50">Meeting date</label>
+        <div className="relative mt-1">
+          <select id="member-role-meeting-date" value={activeMeetingId ?? ''} disabled={loading}
+            onChange={(event) => onMeetingChange(event.target.value)}
+            className={`block w-full rounded-lg border border-accent/30 bg-white px-3 py-2 text-sm focus:border-primary focus:outline-none ${loading ? 'text-transparent' : 'text-ink'}`}>
+            {loading && <option value="">Loading meeting dates</option>}
+            {meetings.map((meeting) => {
+              const date = meeting.date
+                ? new Date(`${meeting.date}T00:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
+                : 'Undated'
+              const status = meeting.cancelled ? 'Cancelled' : meeting.finalized ? 'Finalized'
+                : bookingMeetings.some((candidate) => candidate.id === meeting.id) ? 'Bookings open' : 'Bookings closed'
+              return <option key={meeting.id} value={meeting.id}>{date} — {meeting.label} · {status}</option>
+            })}
+          </select>
+          {loading && <div aria-hidden="true" className="skeleton-shimmer pointer-events-none absolute top-1/2 left-3 h-4 w-48 max-w-[calc(100%_-_3rem)] -translate-y-1/2 rounded" />}
+        </div>
+      </div>
+      {children}
+    </div>
+  )
+}
+
+const defaultRoleRows = meetingRoleDefinitions(DEFAULT_ROLE_IDS)
+
+export function RolesPageSkeleton({ invitedView = false } = {}) {
+  return (
+    <RolesContent invitedView={invitedView} meetings={[]} bookingMeetings={[]} loading>
+      <div aria-hidden="true" className="mt-6 space-y-3">
+        {defaultRoleRows.map((role) => (
+          <RoleCard key={role.id} role={role} loading>
+            <div className="skeleton-shimmer h-6 w-24 rounded-full" />
+          </RoleCard>
+        ))}
+      </div>
+    </RolesContent>
+  )
+}
+
 export default function RoleSelectionPage({ invitedMeetingId = null }) {
   const invitation=useInvitation()
   const invitedClubId=invitation?.clubId
@@ -114,7 +187,7 @@ export default function RoleSelectionPage({ invitedMeetingId = null }) {
   if (!activeMeeting) {
     return (
       <MemberLayout guestMeeting={invitedView ? activeMeetingId || requestedMeetingId || 'unavailable' : null}>
-        {loading ? <LoadingSkeleton width="max-w-4xl" layout="meeting-table" label="Loading meeting roles" /> : <div className="flex min-h-[50vh] items-center justify-center">
+        {loading ? <RolesPageSkeleton invitedView={invitedView} /> : <div className="flex min-h-[50vh] items-center justify-center">
           <div className="text-sm text-ink/50">
             <p role={configurationError ? 'alert' : undefined}>{configurationError || 'No meetings are scheduled yet.'}</p>
             {configurationError && <button type="button" onClick={refresh} className="mt-3 font-semibold text-primary">Try again</button>}
@@ -130,6 +203,19 @@ export default function RoleSelectionPage({ invitedMeetingId = null }) {
   const myRoles = getMeetingRoleEntries(activeMeeting.roles).filter((r) =>
     activeMeeting.myRoleIds?.includes(r.id),
   )
+
+  function handleMeetingChange(meetingId) {
+    if (invitation) {
+      invitation.select(Number(meetingId))
+      return
+    }
+    setSearchParams((params) => {
+      const next = new URLSearchParams(params)
+      next.set('meeting', meetingId)
+      return next
+    }, { replace: true })
+    setBackOutTarget(null)
+  }
 
   async function handleSelectRole(roleId) {
     try {
@@ -152,42 +238,15 @@ export default function RoleSelectionPage({ invitedMeetingId = null }) {
 
   return (
     <MemberLayout guestMeeting={invitedView ? activeMeetingId || requestedMeetingId || 'unavailable' : null}>
-      <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-10">
-        <h1 className="text-2xl font-extrabold text-ink sm:text-3xl">
-          {invitedView ? 'Meeting Roles' : 'Select Your Role'}
-        </h1>
-        <p className="mt-1 text-sm text-ink/60">
-          {invitedView ? 'You are invited to these meetings. The VPE assigns guest roles.' : configurations ? `Book a role in each of the next ${configurations.bookingMeetingCount} upcoming meetings.` : 'Loading booking availability…'}
-        </p>
-        {configurationError && <p role="alert" className="mt-3 text-sm text-red-700">{configurationError}</p>}
-
-        <div className="mt-6 max-w-lg">
-          <label htmlFor="member-role-meeting-date" className="text-xs font-medium text-ink/50">Meeting date</label>
-          <select
-            id="member-role-meeting-date"
-            value={activeMeetingId}
-            onChange={(event) => {
-              if(invitation){invitation.select(Number(event.target.value));return}
-              setSearchParams((params) => {
-                const next = new URLSearchParams(params)
-                next.set('meeting', event.target.value)
-                return next
-              }, { replace: true })
-              setBackOutTarget(null)
-            }}
-            className="mt-1 w-full rounded-lg border border-accent/30 bg-white px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none"
-          >
-            {visibleMeetings.map((meeting) => {
-              const date = meeting.date
-                ? new Date(`${meeting.date}T00:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
-                : 'Undated'
-              const status = meeting.cancelled ? 'Cancelled' : meeting.finalized ? 'Finalized'
-                : bookingMeetings.some((candidate) => candidate.id === meeting.id) ? 'Bookings open' : 'Bookings closed'
-              return <option key={meeting.id} value={meeting.id}>{date} — {meeting.label} · {status}</option>
-            })}
-          </select>
-        </div>
-
+      <RolesContent
+        invitedView={invitedView}
+        bookingMeetingCount={configurations?.bookingMeetingCount}
+        configurationError={configurationError}
+        meetings={visibleMeetings}
+        activeMeetingId={activeMeetingId}
+        bookingMeetings={bookingMeetings}
+        onMeetingChange={handleMeetingChange}
+      >
         {invitedView && !activeMeeting.cancelled && <InvitedMeetingAgenda key={activeMeeting.id} meetingId={activeMeeting.id} meeting={activeMeeting} />}
 
         {activeMeeting.cancelled && (
@@ -289,17 +348,7 @@ export default function RoleSelectionPage({ invitedMeetingId = null }) {
             const isMine = activeMeeting.myRoleIds?.includes(role.id) ?? false
 
             return (
-              <div
-                key={role.id}
-                className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-white p-4 ${
-                  isMine ? 'border-primary/40' : 'border-accent/25'
-                }`}
-              >
-                <div className="min-w-0">
-                  <p className="font-semibold text-ink">{role.name}</p>
-                  <p className="text-sm text-ink/60">{role.description}</p>
-                </div>
-                <div className="flex items-center gap-3">
+              <RoleCard key={role.id} role={role} isMine={isMine}>
                   <StatusBadge role={entry} roleId={role.id} isMine={isMine} />
                   {canSelect && (
                     <button
@@ -327,14 +376,13 @@ export default function RoleSelectionPage({ invitedMeetingId = null }) {
                       {invitedView ? 'VPE assigns guests' : 'Unavailable'}
                     </span>
                   )}
-                </div>
-              </div>
+              </RoleCard>
             )
           })}
         </div>
         </>
         )}
-      </div>
+      </RolesContent>
 
       {backOutRoleId && (
         <BackOutRoleModal

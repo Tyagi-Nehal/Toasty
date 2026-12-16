@@ -3,7 +3,6 @@ import LoadingSkeleton from './LoadingSkeleton.jsx'
 
 const pageLayouts = {
   '/dashboard': ['dashboard', 'max-w-6xl'],
-  '/roles': ['meeting-table', 'max-w-4xl'],
   '/poll': ['form', 'max-w-md'],
   '/attendance-log': ['meeting-table', 'max-w-2xl'],
   '/photos': ['photos', 'max-w-6xl'],

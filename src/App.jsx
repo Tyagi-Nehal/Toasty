@@ -9,7 +9,7 @@ import ClubHomePage from './pages/ClubHomePage.jsx'
 import SignUpPage from './pages/SignUpPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 import MemberDashboard from './pages/MemberDashboard.jsx'
-import RoleSelectionPage from './pages/RoleSelectionPage.jsx'
+import RoleSelectionPage, { RolesPageSkeleton } from './pages/RoleSelectionPage.jsx'
 import AgendaPage, { AgendaPageSkeleton } from './pages/AgendaPage.jsx'
 import VotingPollPage from './pages/VotingPollPage.jsx'
 import AttendancePage from './pages/AttendancePage.jsx'
@@ -114,7 +114,7 @@ function App() {
       <Route
         path="/roles"
         element={
-          <RequireApprovedAccount>
+          <RequireApprovedAccount fallback={<RolesPageSkeleton />}>
             <RoleSelectionPage />
           </RequireApprovedAccount>
         }
