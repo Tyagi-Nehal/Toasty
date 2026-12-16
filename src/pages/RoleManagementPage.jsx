@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import MeetingGuestList from '../components/MeetingGuestList.jsx'
 import { getMeetingGuests, roleAssignees } from '../lib/meetingGuests.js'
 import { useEffect, useState } from 'react'
@@ -256,9 +257,7 @@ export default function RoleManagementPage() {
   if (!activeMeeting) {
     return (
       <MemberLayout>
-        <div className="flex min-h-[50vh] items-center justify-center">
-          <p className="text-sm text-ink/50">Loading meetings...</p>
-        </div>
+        <LoadingSkeleton />
       </MemberLayout>
     )
   }

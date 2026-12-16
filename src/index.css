@@ -20,3 +20,18 @@ body {
   color: var(--color-ink);
   font-family: var(--font-sans);
 }
+
+.skeleton-shimmer {
+  background: linear-gradient(100deg, #f2e5d7 30%, #fff8f0 50%, #f2e5d7 70%);
+  background-size: 220% 100%;
+  animation: skeleton-shimmer 1.55s ease-in-out infinite;
+}
+
+@keyframes skeleton-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-shimmer { animation: none; }
+}

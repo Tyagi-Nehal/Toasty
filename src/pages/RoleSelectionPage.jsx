@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import MeetingRoleBriefing from '../components/MeetingRoleBriefing.jsx'
 import SpeechTitleForm from '../components/SpeechTitleForm.jsx'
 import { useInvitation } from '../lib/InvitationContext.jsx'
@@ -112,12 +113,12 @@ export default function RoleSelectionPage({ invitedMeetingId = null }) {
   if (!activeMeeting) {
     return (
       <MemberLayout guestMeeting={invitedView ? activeMeetingId || requestedMeetingId || 'unavailable' : null}>
-        <div className="flex min-h-[50vh] items-center justify-center">
+        {loading ? <LoadingSkeleton /> : <div className="flex min-h-[50vh] items-center justify-center">
           <div className="text-sm text-ink/50">
-            <p role={configurationError ? 'alert' : undefined}>{configurationError || (loading ? 'Loading meetings...' : 'No meetings are scheduled yet.')}</p>
+            <p role={configurationError ? 'alert' : undefined}>{configurationError || 'No meetings are scheduled yet.'}</p>
             {configurationError && <button type="button" onClick={refresh} className="mt-3 font-semibold text-primary">Try again</button>}
           </div>
-        </div>
+        </div>}
       </MemberLayout>
     )
   }

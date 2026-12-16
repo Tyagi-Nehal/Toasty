@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import { useInvitation } from '../lib/InvitationContext.jsx'
 import MeetingDateSelect from '../components/MeetingDateSelect.jsx'
 import { useCallback, useEffect, useState } from 'react'
@@ -168,7 +169,7 @@ export default function MemberDashboard() {
             <section className="rounded-3xl border border-accent/30 bg-white p-6">
               <h2 className="flex items-center gap-2 text-sm font-semibold text-primary"><CalendarDays size={16} />{invitation ? 'Meeting' : 'Upcoming Meetings'}</h2>
               {configurations && <p className="mt-2 text-xs text-ink/50">Booking window: next {configurations.bookingMeetingCount} scheduled meetings.</p>}
-              {loadingMeeting ? <p className="mt-3 text-sm text-ink/50">Loading…</p>
+              {loadingMeeting ? <LoadingSkeleton compact label="Loading upcoming meetings" />
                 : meetingError ? <div className="mt-3 text-sm text-red-700"><p role="alert">{meetingError}</p><button type="button" onClick={refresh} className="mt-2 font-semibold text-primary">Try again</button></div>
                   : upcomingMeetings.length === 0 ? <p className="mt-3 text-sm text-ink/50">No upcoming meetings scheduled yet.</p>
                     : <div className="mt-4 space-y-4">{upcomingMeetings.map((meeting) => (

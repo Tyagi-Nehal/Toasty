@@ -1,3 +1,4 @@
+import LoadingSkeleton from './LoadingSkeleton.jsx'
 import { Navigate } from 'react-router-dom'
 import { useAuth } from '../lib/AuthContext.jsx'
 import { hasExcomRole } from '../lib/mockAuth.js'
@@ -7,9 +8,7 @@ export default function RequireExcomRole({ role, children }) {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-cream">
-        <p className="text-sm text-ink/50">Loading...</p>
-      </div>
+      <LoadingSkeleton label="Loading your account" />
     )
   }
   if (!account || account.status !== 'approved') {

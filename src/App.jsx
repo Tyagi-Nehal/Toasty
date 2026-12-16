@@ -45,12 +45,14 @@ import ComingSoon from './pages/ComingSoon.jsx'
 import ExcomDeductionsPage from './pages/ExcomDeductionsPage.jsx'
 import PublicPollPage from './pages/PublicPollPage.jsx'
 import PathwaysPage from './pages/PathwaysPage.jsx'
+import NavigationScroll from './components/NavigationScroll.jsx'
 import PageBackNavigation from './components/PageBackNavigation.jsx'
 
 function App() {
   const { pathname } = useLocation()
   return (
     <div style={{ '--back-navigation-height': pathname === '/' ? '0px' : '61px' }}>
+    <NavigationScroll />
     <PageBackNavigation />
     <CompleteProfilePrompt />
     <Routes>

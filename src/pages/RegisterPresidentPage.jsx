@@ -1,3 +1,6 @@
+import RegistrationProgress from '../components/RegistrationProgress.jsx'
+import RegistrationSubmit from '../components/RegistrationSubmit.jsx'
+import { useFormValidation } from '../lib/useFormValidation.js'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { CheckCircle2, ShieldCheck } from 'lucide-react'
@@ -18,6 +21,9 @@ const fields = [
 export default function RegisterPresidentPage() {
   const [form, setForm] = useState(initialForm)
   const [submitted, setSubmitted] = useState(false)
+  const [error, setError] = useState(null)
+  const [submitting, setSubmitting] = useState(false)
+  const { errors, fieldProps, onInvalid, onInput } = useFormValidation()
 
   function handleChange(e) {
     const { name, value } = e.target
@@ -26,8 +32,21 @@ export default function RegisterPresidentPage() {
 
   async function handleSubmit(e) {
     e.preventDefault()
-    await submitPresidentVerification(form)
-    setSubmitted(true)
+    if (submitting) return
+    setSubmitting(true)
+    setError(null)
+    try {
+      const result = await submitPresidentVerification(form)
+      if (!result) {
+        setError('Review your details and try again. If you already submitted a request, use that email once it is approved.')
+        return
+      }
+      setSubmitted(true)
+    } catch {
+      setError('Check your connection and try submitting again.')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -35,6 +54,7 @@ export default function RegisterPresidentPage() {
       <PublicNavbar />
 
       <section className="mx-auto max-w-2xl px-4 py-12 sm:px-6 sm:py-16">
+        <RegistrationProgress step={1} submitted={submitted} />
         {submitted ? (
           <div className="flex flex-col items-center gap-4 rounded-3xl border border-accent/30 bg-white p-10 text-center">
             <CheckCircle2 size={44} className="text-primary" />
@@ -70,6 +90,8 @@ export default function RegisterPresidentPage() {
 
             <form
               onSubmit={handleSubmit}
+              onInvalid={onInvalid}
+              onInput={onInput}
               className="mt-7 space-y-4 rounded-3xl border border-accent/30 bg-white p-6 sm:p-8"
             >
               {fields.map((field) => (
@@ -80,6 +102,7 @@ export default function RegisterPresidentPage() {
                   <input
                     id={field.key}
                     name={field.key}
+                    {...fieldProps(field.key)}
                     type={field.type ?? 'text'}
                     required
                     value={form[field.key]}
@@ -87,15 +110,11 @@ export default function RegisterPresidentPage() {
                     placeholder={field.placeholder}
                     className="mt-1.5 w-full rounded-xl border border-accent/40 bg-cream px-4 py-2.5 text-sm text-ink placeholder:text-ink/40 focus:border-primary focus:outline-none"
                   />
+                  {errors[field.key] && <p id={`${field.key}-error`} className="mt-1 text-sm text-red-700">{errors[field.key]}</p>}
                 </div>
               ))}
 
-              <button
-                type="submit"
-                className="w-full rounded-xl bg-primary px-6 py-3 text-sm font-semibold text-cream shadow-md shadow-primary/20 transition hover:bg-primary-dark"
-              >
-                Submit for review
-              </button>
+              <RegistrationSubmit submitting={submitting} error={error} />
             </form>
           </>
         )}

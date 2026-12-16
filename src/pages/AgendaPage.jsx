@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import { useInvitation } from '../lib/InvitationContext.jsx'
 import MeetingDateSelect from '../components/MeetingDateSelect.jsx'
 import { useEffect, useState } from 'react'
@@ -73,9 +74,7 @@ export default function AgendaPage() {
     return (
       <MemberLayout>
       {invitation && <div className="mx-auto max-w-4xl px-4"><MeetingDateSelect meetings={invitation.meetings} value={invitation.meetingId} onChange={invitation.select} /></div>}
-        <div className="flex min-h-[50vh] items-center justify-center">
-          <p className="text-sm text-ink/50">Loading...</p>
-        </div>
+        <LoadingSkeleton />
       </MemberLayout>
     )
   }

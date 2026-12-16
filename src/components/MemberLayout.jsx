@@ -1,9 +1,10 @@
 import { useAuth } from '../lib/AuthContext.jsx'
 import { useInvitation } from '../lib/InvitationContext.jsx'
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import {
   Bell,
+  Check,
   Building2,
   ChevronDown,
   LogOut,
@@ -116,6 +117,8 @@ function ClubSwitcher({ account }) {
   )
 }
 
+let previousMemberTab = null
+
 export default function MemberLayout({ children, guestMeeting = null, notificationsFeed }) {
   const {signOut}=useAuth()
   const invitation=useInvitation()
@@ -153,6 +156,39 @@ export default function MemberLayout({ children, guestMeeting = null, notificati
     : guestMeeting === 'profile' ? '/invitations'
       : guestMeeting ? location.pathname : memberNavSection(location.pathname, location.state?.memberTab)
   const activeTab = navLinks.find(({ to }) => to === currentTab)?.to ?? navLinks[0]?.to
+
+  const navigationRef = useRef(null)
+  const pillRef = useRef(null)
+  useLayoutEffect(() => {
+    const nav = navigationRef.current
+    const pill = pillRef.current
+    const selected = nav.querySelector('[aria-current]')
+    if (!selected) return
+    const previous = Array.from(nav.querySelectorAll('a')).find((link) => link.getAttribute('href') === previousMemberTab)
+    previousMemberTab = activeTab
+
+    function placePill() {
+      pill.style.transform = `translate(${selected.offsetLeft}px, ${selected.offsetTop}px)`
+      pill.style.width = `${selected.offsetWidth}px`
+      pill.style.height = `${selected.offsetHeight}px`
+    }
+
+    placePill()
+    pill.style.visibility = 'visible'
+    const animation = previous && previous !== selected && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      ? pill.animate([
+        { transform: `translate(${previous.offsetLeft}px, ${previous.offsetTop}px)`, width: `${previous.offsetWidth}px`, height: `${previous.offsetHeight}px` },
+        { transform: pill.style.transform, width: pill.style.width, height: pill.style.height },
+      ], { duration: 230, easing: 'cubic-bezier(.2,.8,.2,1)' })
+      : null
+    const observer = new ResizeObserver(placePill)
+    observer.observe(nav)
+    observer.observe(selected)
+    return () => {
+      observer.disconnect()
+      animation?.cancel()
+    }
+  }, [activeTab])
 
   async function handleLogout() {
     await signOut()
@@ -315,7 +351,8 @@ export default function MemberLayout({ children, guestMeeting = null, notificati
           </div>
         </div>
 
-        <nav aria-label="Member navigation" className="mx-auto flex max-w-6xl flex-wrap items-center gap-1.5 border-t border-accent/20 px-4 py-3 sm:px-6">
+        <nav ref={navigationRef} aria-label="Member navigation" className="relative mx-auto flex max-w-6xl flex-wrap items-center gap-1.5 border-t border-accent/20 px-4 py-3 sm:px-6">
+          <span ref={pillRef} aria-hidden="true" className="invisible pointer-events-none absolute top-0 left-0 rounded-full border border-primary-dark bg-primary" />
           {navLinks.map(({ to, label, icon: Icon }) => {
             const active = activeTab === to
             return (
@@ -323,13 +360,13 @@ export default function MemberLayout({ children, guestMeeting = null, notificati
                 key={to}
                 to={to}
                 aria-current={active ? (location.pathname === to ? 'page' : 'location') : undefined}
-                className={`flex shrink-0 items-center gap-2 rounded-full px-3.5 py-2.5 text-sm font-medium transition ${
+                className={`relative flex shrink-0 items-center gap-2 rounded-full px-3.5 py-2.5 text-sm font-medium transition ${
                   active
-                    ? 'bg-primary text-cream'
+                    ? 'text-cream'
                     : 'text-ink/60 hover:bg-white hover:text-ink'
                 }`}
               >
-                <Icon size={17} className="shrink-0" />
+                {active ? <Check size={17} aria-hidden="true" className="shrink-0" /> : <Icon size={17} aria-hidden="true" className="shrink-0" />}
                 {label}
               </Link>
             )

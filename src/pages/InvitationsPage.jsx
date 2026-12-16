@@ -1,6 +1,7 @@
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Bell } from 'lucide-react'
+import { Bell, Check } from 'lucide-react'
 import { useMemberNotifications } from '../lib/useMemberNotifications.js'
 import { useAuth } from '../lib/AuthContext.jsx'
 import { getMyMeetingInvitations } from '../lib/meetingGuests.js'
@@ -48,10 +49,10 @@ export default function InvitationsPage() {
           </li>)}
         </ul>
       </section>}
-      {(authLoading || loading) ? <p className="mt-5 text-sm">Loading invitations…</p> : !account ? <p className="mt-5 text-sm">Sign in to view your club invitations.</p> : error ? <p role="alert" className="mt-5 text-sm text-red-700">{error}</p> : !clubs.length ? <p className="mt-5 text-sm text-ink/60">No club invitations yet.</p> : <div className="mt-6 grid items-start gap-6 md:grid-cols-[minmax(14rem,1fr)_2fr]">
+      {(authLoading || loading) ? <LoadingSkeleton compact label="Loading invitations" /> : !account ? <p className="mt-5 text-sm">Sign in to view your club invitations.</p> : error ? <p role="alert" className="mt-5 text-sm text-red-700">{error}</p> : !clubs.length ? <p className="mt-5 text-sm text-ink/60">No club invitations yet.</p> : <div className="mt-6 grid items-start gap-6 md:grid-cols-[minmax(14rem,1fr)_2fr]">
         <section aria-label="Inviting clubs" className="space-y-3">
-          {clubs.map((item)=><button key={item.id} type="button" aria-pressed={item.id===club?.id} onClick={()=>setSelectedClub(item.id)} className={`w-full rounded-3xl border bg-white p-5 text-left transition ${item.id===club?.id?'border-primary ring-1 ring-primary':'border-accent/30 hover:border-primary'}`}>
-            <h2 className="font-bold text-primary">{item.name}</h2><p className="mt-2 text-sm text-ink/60">{item.meetings.length} meeting invitation{item.meetings.length===1?'':'s'}</p>
+          {clubs.map((item)=><button key={item.id} type="button" aria-pressed={item.id===club?.id} onClick={()=>setSelectedClub(item.id)} className={`w-full rounded-3xl border p-5 text-left transition ${item.id===club?.id?'border-primary bg-primary/10 ring-1 ring-primary':'border-accent/30 bg-white hover:border-primary'}`}>
+            <h2 className="flex items-center justify-between gap-2 font-bold text-primary">{item.name}{item.id === club?.id && <Check size={18} aria-hidden="true" />}</h2><p className="mt-2 text-sm text-ink/60">{item.meetings.length} meeting invitation{item.meetings.length===1?'':'s'}</p>
           </button>)}
         </section>
         <section aria-label="Invited meetings" className="space-y-4">
