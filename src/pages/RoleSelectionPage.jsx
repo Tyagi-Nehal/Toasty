@@ -1,3 +1,4 @@
+import EvaluationFormAttachment from '../components/EvaluationFormAttachment.jsx'
 import ExplainedButton from '../components/ExplainedButton.jsx'
 import SkeletonText from '../components/SkeletonText.jsx'
 import { DEFAULT_ROLE_IDS, getRoleDefinition, meetingRoleDefinitions } from '../data/roleCatalog.js'
@@ -154,6 +155,18 @@ function AssignedRoleSkeleton({ roleId, invitedView, reason }) {
         <div className="skeleton-shimmer mt-3 h-9 w-36 rounded-full" />
       </div>}
       {/^(speaker|evaluator)-/.test(roleId) && <MeetingSpeechDetailsSkeleton roleId={roleId} />}
+      {/^(speaker|evaluator)-/.test(roleId) && <div className="mt-4 border-t border-accent/20 pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <div>
+            <p className="font-semibold">Evaluation form</p>
+            <p className="mt-1 text-sm"><SkeletonText>{roleId.startsWith('speaker-')
+              ? 'Find the evaluation form for your project and attach the PDF for your evaluator.'
+              : 'The speaker hasn’t attached the evaluation form yet.'}</SkeletonText></p>
+          </div>
+          <div className={`skeleton-shimmer h-9 rounded-full ${roleId.startsWith('speaker-') ? 'w-28' : 'w-52'}`} />
+        </div>
+        {roleId.startsWith('speaker-') && <p className="mt-1 text-xs"><SkeletonText>PDF only, up to 6 MB.</SkeletonText></p>}
+      </div>}
       {['saa', 'tmod', 'grammarian'].includes(roleId) && <div className="mt-4 space-y-3 border-t border-accent/20 pt-4">
         <div className="skeleton-shimmer h-4 w-48 rounded" />
         <div className="skeleton-shimmer h-10 rounded-lg" />
@@ -365,6 +378,9 @@ export default function RoleSelectionPage({ invitedMeetingId = null }) {
               </div>
               {role.id.startsWith('speaker-') && <SpeechTitleForm meeting={activeMeeting} roleId={role.id} />}
               <MeetingSpeechDetails key={`${activeMeeting.id}-${role.id}-speech`} meeting={activeMeeting} roleId={role.id} invitedView={invitedView} />
+              {/^(speaker|evaluator)-[1-9]\d*$/.test(role.id) && (
+                <EvaluationFormAttachment meetingId={activeMeetingId} roleId={role.id} />
+              )}
               <RoleAgendaDetails key={`${activeMeeting.id}-${role.id}`} meeting={activeMeeting} roleId={role.id} />
             </div>
           )

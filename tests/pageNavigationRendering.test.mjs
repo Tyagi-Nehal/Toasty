@@ -188,3 +188,17 @@ test('data-loading views reserve the same width and card layout as their pages',
     assert.match(html, shape, path)
   }
 })
+
+test('evaluation form controls start inside the assigned role card with a stable loading state', async () => {
+  const { default: EvaluationFormAttachment } = await server.ssrLoadModule('/src/components/EvaluationFormAttachment.jsx')
+  const render = (roleId) => renderToStaticMarkup(createElement(EvaluationFormAttachment, { meetingId: 42, roleId }))
+  const speaker = render('speaker-2')
+  assert.match(speaker, /type="file" accept="application\/pdf,\.pdf"/)
+  assert.match(speaker, /Attach PDF/)
+  assert.doesNotMatch(speaker, /Download Evaluation Form/)
+
+  const evaluator = render('evaluator-2')
+  assert.match(evaluator, /<button[^>]*disabled=""[^>]*aria-describedby="[^"]+"[^>]*>.*Download Evaluation Form/)
+  assert.match(evaluator, /Checking for an attached evaluation form/)
+  assert.doesNotMatch(evaluator, /type="file"|Attach PDF/)
+})
