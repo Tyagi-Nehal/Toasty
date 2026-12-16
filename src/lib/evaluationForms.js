@@ -41,7 +41,9 @@ export async function uploadEvaluationForm(meetingId, roleId, file) {
 }
 
 export async function downloadEvaluationForm(path, roleId) {
-  const { data, error } = await bucket().download(path, {}, { cache: 'no-store' })
+  const { data, error } = await bucket().download(path, {
+    cacheNonce: crypto.randomUUID(),
+  }, { cache: 'no-store' })
   if (error) throw error
 
   const url = URL.createObjectURL(data)
