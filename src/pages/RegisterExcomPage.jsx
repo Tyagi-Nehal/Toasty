@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertCircle, Check, CheckCircle2, Inbox, Plus, Trash2, UserCog, X } from 'lucide-react'
@@ -17,6 +18,7 @@ function emptyRow() {
 
 export default function RegisterExcomPage() {
   const account = getAccount()
+  const [loading, setLoading] = useState(true)
   const [rows, setRows] = useState([])
   const [appointments, setAppointments] = useState([])
   const [applications, setApplications] = useState([])
@@ -24,8 +26,8 @@ export default function RegisterExcomPage() {
   const [error, setError] = useState(null)
 
   function refresh() {
-    getExcomAppointments(account?.clubId).then(setAppointments)
-    getPendingExcomApplications(account?.clubId).then(setApplications)
+    Promise.all([getExcomAppointments(account?.clubId).then(setAppointments), getPendingExcomApplications(account?.clubId).then(setApplications)])
+      .catch(() => setError('Could not load ExCom records. Reload to try again.')).finally(() => setLoading(false))
   }
 
   useEffect(() => {
@@ -119,7 +121,7 @@ export default function RegisterExcomPage() {
           <h2 className="text-sm font-semibold text-ink">
             Pending Applications {applications.length > 0 && `(${applications.length})`}
           </h2>
-          {applications.length > 0 ? (
+          {loading ? <LoadingSkeleton compact label="Loading ExCom applications" /> : applications.length > 0 ? (
             <div className="mt-3 space-y-2">
               {applications.map((app) => (
                 <div
@@ -268,7 +270,7 @@ export default function RegisterExcomPage() {
               ))}
             </div>
           ) : (
-            <p className="mt-3 text-sm text-ink/50">No ExCom members registered yet.</p>
+            loading ? <LoadingSkeleton compact layout="table" label="Loading ExCom appointments" /> : <p className="mt-3 text-sm text-ink/50">No ExCom members registered yet.</p>
           )}
         </div>
 

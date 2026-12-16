@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import { useEffect, useState } from 'react'
 import {
   Vote,
@@ -120,9 +121,7 @@ export default function PollEditorPage() {
   if (loading) {
     return (
       <MemberLayout>
-        <div className="flex min-h-[50vh] items-center justify-center">
-          <p className="text-sm text-ink/50">Loading...</p>
-        </div>
+        <LoadingSkeleton layout="meeting-table" label="Loading poll editor" />
       </MemberLayout>
     )
   }

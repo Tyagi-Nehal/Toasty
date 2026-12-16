@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { GraduationCap, ImagePlus, Pencil, Plus, Trash2 } from 'lucide-react'
 import MemberLayout from '../components/MemberLayout.jsx'
@@ -27,6 +28,8 @@ function parseMentorName(fullName) {
 // confusing — mentors aren't photos. Its own page instead, reachable
 // straight from the ExCom Dashboard's VPPR Tasks.
 export default function ManageMentorsPage() {
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
   const [mentors, setMentors] = useState([])
   const [formOpen, setFormOpen] = useState(false)
   const [editingId, setEditingId] = useState(null)
@@ -46,7 +49,7 @@ export default function ManageMentorsPage() {
   }, [formOpen, editingId])
 
   function refresh() {
-    getMentors(getAccount()?.clubId).then(setMentors)
+    getMentors(getAccount()?.clubId).then(setMentors).catch(() => setLoadError(true)).finally(() => setLoading(false))
   }
 
   useEffect(() => {
@@ -134,6 +137,8 @@ export default function ManageMentorsPage() {
         </p>
 
         <div className="mt-6 space-y-3">
+          {loading && <LoadingSkeleton compact label="Loading mentors" />}
+          {loadError && <p role="alert" className="text-red-800">Could not load mentors. Reload to try again.</p>}
           {mentors.map((mentor) => (
             <div
               key={mentor.id}

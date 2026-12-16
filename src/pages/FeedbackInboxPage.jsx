@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import { useEffect, useState } from 'react'
 import { Circle, CheckCircle2, ChevronDown, Inbox, StickyNote } from 'lucide-react'
 import MemberLayout from '../components/MemberLayout.jsx'
@@ -9,11 +10,13 @@ import {
 } from '../lib/mockFeedbackStore.js'
 
 export default function FeedbackInboxPage() {
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
   const [items, setItems] = useState([])
   const [openId, setOpenId] = useState(null)
 
   function refresh() {
-    getAllFeedback().then(setItems)
+    getAllFeedback().then(setItems).catch(() => setLoadError(true)).finally(() => setLoading(false))
   }
 
   useEffect(() => {
@@ -59,7 +62,7 @@ export default function FeedbackInboxPage() {
           stored against these entries.
         </p>
 
-        {items.length > 0 ? (
+        {loading ? <LoadingSkeleton compact label="Loading feedback" /> : loadError ? <p role="alert" className="mt-4 text-red-800">Could not load feedback. Reload to try again.</p> : items.length > 0 ? (
           <div className="mt-6 space-y-3">
             {items.map((item) => {
               const isOpen = openId === item.id

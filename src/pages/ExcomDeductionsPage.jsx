@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import { useEffect, useRef, useState } from 'react'
 import MemberLayout from '../components/MemberLayout.jsx'
 import { supabase } from '../lib/supabaseClient.js'
@@ -76,7 +77,7 @@ export default function ExcomDeductionsPage() {
   return <MemberLayout><div className="mx-auto max-w-3xl px-4 py-8">
     <h1 className="text-2xl font-extrabold text-ink">Deduct ExCom points</h1>
     <p className="mt-2 text-sm text-ink/60">Deductions apply to the current month. The member can see the reason in their points history.</p>
-    <form onSubmit={submit} className="mt-6 space-y-4 rounded-3xl border border-accent/30 bg-white p-6">
+    {loading ? <LoadingSkeleton compact layout="form" label="Loading ExCom members" /> : <form onSubmit={submit} className="mt-6 space-y-4 rounded-3xl border border-accent/30 bg-white p-6">
       <label className="block text-sm font-semibold">ExCom member
         <select required value={memberId} onChange={(e) => setMemberId(e.target.value)} disabled={saving || loading} className={inputClass}>
           <option value="">{loading ? 'Loading…' : 'Choose a member'}</option>
@@ -91,7 +92,7 @@ export default function ExcomDeductionsPage() {
       </label>
       <button disabled={saving || loading || !memberId} className="rounded-xl bg-primary px-5 py-3 font-semibold text-white disabled:opacity-40">{saving ? 'Saving…' : 'Deduct points'}</button>
       {message && <p role="status" className="text-sm">{message}</p>}
-    </form>
+    </form>}
     <h2 className="mt-8 font-bold">Recent deductions</h2>
     <ul className="mt-3 space-y-3">{history.map((entry) => <li key={entry.id} className="rounded-xl bg-white p-4">
       <p className="font-semibold">{members.find((m) => m.email.toLowerCase() === entry.email.toLowerCase())?.name ?? entry.email} · {entry.role} · {entry.points} pts</p>

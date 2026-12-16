@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import { useEffect, useState } from 'react'
 import { GraduationCap, UsersRound } from 'lucide-react'
 import MemberLayout from '../components/MemberLayout.jsx'
@@ -18,14 +19,16 @@ const selectClass =
 // change (no separate "Save" step — a single dropdown per row doesn't
 // need staging, unlike Renewal Management's multi-field rows).
 export default function AssignMentorsPage() {
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
   const [members, setMembers] = useState([])
   const [mentors, setMentors] = useState([])
   const [savingEmail, setSavingEmail] = useState(null)
 
   function refresh() {
     const clubId = getAccount()?.clubId
-    getRosterWithMentors(clubId).then(setMembers)
-    getMentors(clubId).then(setMentors)
+    Promise.all([getRosterWithMentors(clubId).then(setMembers), getMentors(clubId).then(setMentors)])
+      .catch(() => setLoadError(true)).finally(() => setLoading(false))
   }
 
   useEffect(() => {
@@ -63,7 +66,8 @@ export default function AssignMentorsPage() {
           own profile under "My Mentor".
         </p>
 
-        {mentors.length === 0 ? (
+        {loading ? <LoadingSkeleton compact layout="table" label="Loading mentor assignments" />
+          : loadError ? <p role="alert" className="mt-4 text-red-800">Could not load mentors. Reload to try again.</p> : mentors.length === 0 ? (
           <div className="mt-7 flex flex-col items-center gap-3 rounded-2xl border border-dashed border-accent/40 bg-white p-10 text-center">
             <UsersRound size={28} className="text-ink/30" />
             <p className="text-sm text-ink/50">

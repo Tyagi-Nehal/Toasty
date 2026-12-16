@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import MemberLayout from '../components/MemberLayout.jsx'
@@ -27,7 +28,7 @@ export default function PathwayProgressPage() {
       <p className="mt-2 text-sm text-ink/60">Every member’s enrolled pathways, recorded progress, and speech projects declared for meetings.</p>
       <Link to="/manage-pathways" className="mt-3 inline-block text-sm font-semibold text-primary">Manage pathways and progress records →</Link>
       {error && <p role="alert" className="mt-5 text-sm text-red-700">{error}</p>}
-      {!data && !error && <p className="mt-5 text-sm">Loading pathway progress…</p>}
+      {!data && !error && <LoadingSkeleton compact layout="table" label="Loading pathway progress" />}
       {data && !data.members.length && <p className="mt-5 text-sm">No members are recorded yet.</p>}
       {data?.members.map((member) => {
         const paths = data.paths.filter((path) => path.member_id === member.id)

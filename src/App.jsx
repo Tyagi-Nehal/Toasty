@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import CompleteProfilePrompt from './components/CompleteProfilePrompt.jsx'
 import InvitationsPage from './pages/InvitationsPage.jsx'
 import InvitedMeetingPage from './pages/InvitedMeetingPage.jsx'
@@ -48,13 +49,28 @@ import PathwaysPage from './pages/PathwaysPage.jsx'
 import NavigationScroll from './components/NavigationScroll.jsx'
 import PageBackNavigation from './components/PageBackNavigation.jsx'
 
+import { MemberShell } from './components/MemberLayout.jsx'
+import { useAuth } from './lib/AuthContext.jsx'
+import { officerPages } from './lib/pageNavigation.js'
+
+const memberPaths = new Set([
+  '/dashboard', '/roles', '/agenda', '/poll', '/minutes', '/attendance-log',
+  '/photos', '/achievements', '/pathways', '/feedback', '/excom-dashboard', '/profile',
+  ...officerPages,
+])
+
 function App() {
   const { pathname } = useLocation()
+  const { account, loading } = useAuth()
+  const routeSection = '/' + pathname.split('/')[1]
+  const memberPage = memberPaths.has(routeSection) && (account?.status === 'approved' || (loading && routeSection !== '/profile'))
+  const Layout = memberPage ? MemberShell : Fragment
   return (
     <div style={{ '--back-navigation-height': pathname === '/' ? '0px' : '61px' }}>
     <NavigationScroll />
     <PageBackNavigation />
     <CompleteProfilePrompt />
+    <Layout>
     <Routes>
       <Route path="/invitations" element={<InvitationsPage />} />
       <Route path="/invited-meetings/:meetingId/:view" element={<InvitedMeetingPage />} />
@@ -267,6 +283,7 @@ function App() {
       />
       <Route path="*" element={<ComingSoon label="Page" />} />
     </Routes>
+    </Layout>
     </div>
   )
 }

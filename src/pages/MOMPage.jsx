@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import MeetingDateSelect from '../components/MeetingDateSelect.jsx'
 import { defaultAgendaMeeting } from '../lib/agendaDetails.js'
 import { useEffect, useState } from 'react'
@@ -180,7 +181,7 @@ export default function MOMPage() {
     return (
       <MemberLayout>
         <div className="flex min-h-[50vh] items-center justify-center">
-          <p role={loadError ? "alert" : undefined} className="text-sm text-ink/50">{loadError || "Loading meetings..."}</p>
+          {loadError ? <p role="alert" className="text-sm text-red-800">{loadError}</p> : <LoadingSkeleton layout="agenda" label="Loading minutes editor" />}
         </div>
       </MemberLayout>
     )

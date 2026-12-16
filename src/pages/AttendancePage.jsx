@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import MeetingDateSelect from '../components/MeetingDateSelect.jsx'
 import { defaultAgendaMeeting } from '../lib/agendaDetails.js'
 import { useEffect, useState } from 'react'
@@ -159,6 +160,7 @@ export default function AttendancePage() {
         {/* Meeting picker */}
         <MeetingDateSelect meetings={recentMeetings} value={activeMeetingId} onChange={setActiveMeetingId} disabled={submitting} />
 
+        {loading && <LoadingSkeleton compact layout="table" label="Loading attendance roster" />}
         {loadError && <p role="alert" className="mt-6 text-sm text-red-700">{loadError}</p>}
         {!loading && !loadError && activeMeeting && (
           <>

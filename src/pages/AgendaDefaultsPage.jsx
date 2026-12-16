@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import MemberLayout from '../components/MemberLayout.jsx'
@@ -31,7 +32,7 @@ export default function AgendaDefaultsPage() {
       <h1 className="mt-4 text-2xl font-extrabold text-ink">Agenda Defaults</h1>
       <p className="mt-2 text-sm text-ink/60">Durations apply when generating or resetting an agenda. Existing agendas keep their timings until you regenerate them.</p>
       <p className="mt-2 text-sm text-ink/60">Opening networking starts before the regular meeting time by its configured duration. Speaker segments repeat for each speaker on the role board.</p>
-      {!durations && !error && <p className="mt-6 text-sm">Loading current defaults…</p>}
+      {!durations && !error && <LoadingSkeleton compact layout="form" label="Loading agenda defaults" />}
       {durations && <form onSubmit={save} className="mt-6 rounded-3xl border border-accent/30 bg-white p-6">
         <div className="grid gap-5 sm:grid-cols-2">
           {AGENDA_SEGMENTS.map(({ key, label }) => <label key={key} htmlFor={`duration-${key}`} className="text-sm font-medium text-ink">

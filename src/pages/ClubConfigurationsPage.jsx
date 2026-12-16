@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import MemberLayout from '../components/MemberLayout.jsx'
@@ -68,7 +69,7 @@ export default function ClubConfigurationsPage() {
           <p className="mt-2 text-sm text-ink/60">Set the default time for each segment when generating an agenda.</p>
           <Link to="/club-configurations/agenda-defaults" className="mt-4 inline-block rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-cream">Change agenda defaults</Link>
         </section>
-        {loading ? <p className="mt-6 text-sm text-ink/50">Loading configurations…</p> : (
+        {loading ? <LoadingSkeleton compact layout="form" label="Loading configurations" /> : (
           <form onSubmit={save} className="mt-6 rounded-3xl border border-accent/30 bg-white p-6">
             <h2 className="text-lg font-bold text-ink">Meeting bookings</h2>
             <label htmlFor="booking-meeting-count" className="mt-4 block text-sm font-medium text-ink">Upcoming meetings open for booking</label>

@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import { useEffect, useState } from 'react'
 import { Wallet, History, CalendarClock, Save } from 'lucide-react'
 import MemberLayout from '../components/MemberLayout.jsx'
@@ -71,6 +72,8 @@ function timeAgo(isoString) {
 export default function RenewalManagementPage() {
   const currentTerm = getCurrentTerm()
 
+  const [loadingRoster, setLoadingRoster] = useState(true)
+  const [rosterLoadError, setRosterLoadError] = useState(false)
   const [members, setMembers] = useState([])
   const [log, setLog] = useState(() => getRosterRenewalLog())
   const [filter, setFilter] = useState('All')
@@ -103,12 +106,12 @@ export default function RenewalManagementPage() {
 
   async function refresh() {
     await reconcileRoster()
-    getRosterWithStatus(getAccount()?.clubId).then(setMembers)
+    setMembers(await getRosterWithStatus(getAccount()?.clubId))
     setLog(getRosterRenewalLog())
   }
 
   useEffect(() => {
-    refresh()
+    refresh().catch(() => setRosterLoadError(true)).finally(() => setLoadingRoster(false))
   }, [])
 
   // The value a row should show right now: its pending draft if it has
@@ -261,6 +264,8 @@ export default function RenewalManagementPage() {
                 </tr>
               </thead>
               <tbody>
+                {loadingRoster && <tr><td colSpan={3} className="p-3"><LoadingSkeleton compact layout="table" label="Loading renewal roster" /></td></tr>}
+                {rosterLoadError && <tr><td colSpan={3} className="p-3 text-red-800" role="alert">Could not load the roster. Reload to try again.</td></tr>}
                 {visible.map((member) => {
                   const display = getEffective(member)
                   const hasDraft = Boolean(drafts[member.email])
@@ -362,7 +367,7 @@ export default function RenewalManagementPage() {
                     </tr>
                   )
                 })}
-                {visible.length === 0 && (
+                {!loadingRoster && !rosterLoadError && visible.length === 0 && (
                   <tr>
                     <td colSpan={3} className="px-4 py-8 text-center text-sm text-ink/50">
                       {members.length === 0

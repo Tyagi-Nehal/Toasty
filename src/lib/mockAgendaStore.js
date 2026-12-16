@@ -267,6 +267,22 @@ const TAGL_SEGMENT_SUBLABELS = {
 // that exists, so a meeting with 6 speakers gets 6 blocks and one with
 // 2 gets 2. Preserves any header fields (theme/word of day/meaning/
 // venue) already set by the VPE.
+const openingAgendas = new Map()
+
+export function openAgendaDraft(meeting) {
+  if (openingAgendas.has(meeting.id)) return openingAgendas.get(meeting.id)
+  const pending = (async () => {
+    const agenda = await getAgenda(meeting.id)
+    if (!meeting.cancelled && (meeting.hoursUntilMeeting ?? 0) >= 0 &&
+        !agenda?.overallStartTime && !agenda?.items.length) {
+      return generateAgenda(meeting.id, agenda)
+    }
+    return agenda ? syncAgendaWithRoleBoard(meeting.id, agenda, { meeting }) : null
+  })().finally(() => openingAgendas.delete(meeting.id))
+  openingAgendas.set(meeting.id, pending)
+  return pending
+}
+
 export async function generateAgenda(meetingId, existingAgenda, { reset = false } = {}) {
   const meeting = await getMeeting(meetingId)
   const configurations = await getClubConfigurations()

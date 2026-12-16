@@ -1,3 +1,4 @@
+import ExplainedButton from './ExplainedButton.jsx'
 import { useInvitation } from '../lib/InvitationContext.jsx'
 import { Link } from 'react-router-dom'
 import { X } from 'lucide-react'
@@ -43,11 +44,13 @@ export default function UpcomingMeetingCard({ meeting, membership, onBackOut }) 
                       {vpeOnly || entry.isOverride ? 'Assigned by the VPE' : 'Auto-assigned'}
                     </p>}
                   </div>
-                  {!vpeOnly && <button type="button" disabled={inactive || meeting.finalized} onClick={() => onBackOut(meeting, role.id)}
-                    title={meeting.finalized ? 'Ask the VPE to unlock this meeting' : undefined}
+                  {!vpeOnly && <ExplainedButton
+                    reason={meeting.finalized ? 'Roles are finalized. Ask the VPE to unlock this meeting.'
+                      : inactive ? 'Renew your membership with the Treasurer to back out.' : ''}
+                    onClick={() => onBackOut(meeting, role.id)}
                     className="flex items-center gap-1.5 rounded-full bg-red-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40">
                     <X size={14} /> Back out
-                  </button>}
+                  </ExplainedButton>}
                 </div>
               </div>
             )

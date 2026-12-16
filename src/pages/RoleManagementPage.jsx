@@ -1,3 +1,4 @@
+import ExplainedButton from '../components/ExplainedButton.jsx'
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import MeetingGuestList from '../components/MeetingGuestList.jsx'
 import { getMeetingGuests, roleAssignees } from '../lib/meetingGuests.js'
@@ -257,7 +258,7 @@ export default function RoleManagementPage() {
   if (!activeMeeting) {
     return (
       <MemberLayout>
-        <LoadingSkeleton />
+        <LoadingSkeleton layout="role-board" />
       </MemberLayout>
     )
   }
@@ -354,27 +355,24 @@ export default function RoleManagementPage() {
 
             <div className="flex flex-wrap items-center gap-2">
               {(phase === 'self-select' || phase === 'past-cutoff') && (
-                <button
-                  type="button"
+                <ExplainedButton
                   onClick={handleAutoAssign}
-                  disabled={phase !== 'past-cutoff'}
+                  reason={phase === 'self-select' ? `Auto-assign opens after the self-select cutoff${activeMeeting.autoAssignCutoffLabel ? ` on ${activeMeeting.autoAssignCutoffLabel}` : ''}.` : ''}
                   className="flex items-center gap-2 rounded-xl border border-primary px-4 py-2.5 text-sm font-semibold text-primary transition enabled:hover:bg-primary enabled:hover:text-cream disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <Zap size={16} />
                   Trigger Auto-Assign Now
-                </button>
+                </ExplainedButton>
               )}
               {phase === 'ready-to-finalize' && (
-                <button
-                  type="button"
+                <ExplainedButton
                   onClick={handleFinalizeClick}
-                  disabled={!canFinalize}
-                  title={!canFinalize ? "The previous meeting hasn't happened yet" : undefined}
+                  reason={!canFinalize ? 'Finalize roles after the previous meeting has taken place.' : ''}
                   className="flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-cream shadow-md shadow-primary/20 transition enabled:hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <CheckCircle2 size={16} />
                   Finalize Roles
-                </button>
+                </ExplainedButton>
               )}
               {(phase === 'finalized' || isIncomplete) && (
                 <button

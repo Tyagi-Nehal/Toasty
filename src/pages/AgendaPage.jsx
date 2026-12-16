@@ -74,7 +74,7 @@ export default function AgendaPage() {
     return (
       <MemberLayout>
       {invitation && <div className="mx-auto max-w-4xl px-4"><MeetingDateSelect meetings={invitation.meetings} value={invitation.meetingId} onChange={invitation.select} /></div>}
-        <LoadingSkeleton />
+        <LoadingSkeleton layout="agenda" />
       </MemberLayout>
     )
   }

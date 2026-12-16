@@ -10,7 +10,15 @@ globalThis.localStorage = { getItem: (key) => memory.get(key) ?? null, setItem: 
 globalThis.__toastyAgendaFixture = { regularMeetingTime: '17:00', venue: 'Club room' }
 const modules = {
   './meetingGuests.js': `export async function getMeetingGuestRoleNames(){return globalThis.__toastyAgendaFixture.guestRoleNames??[]}`,
-  './supabaseClient.js': `export const supabase = { rpc: async (_name, { p_row }) => ({data: [{...p_row, updated_at: new Date().toISOString()}], error: null}) }`,
+  './supabaseClient.js': `const saved = new Map()
+    export const supabase = {
+      from: () => ({ select: () => ({ eq: (_field, id) => ({ maybeSingle: async () => ({ data: saved.get(id) }) }) }) }),
+      rpc: async (_name, { p_row }) => {
+        const row = {...p_row, updated_at: new Date().toISOString()}
+        saved.set(row.meeting_id, row)
+        return {data: [row], error: null}
+      },
+    }`,
   './mockRolesStore.js': `export async function getMeeting(id) { return {id, dateLabel:'Thursday, 17 Dec', roles:globalThis.__toastyAgendaFixture.roles ?? {saa:{takenBy:'SAA'}, po:{takenBy:'President'}, tmod:{takenBy:'TMOD'}}} }`,
   './mockNotificationsStore.js': `export function pushNotification() {}`,
   './mockAuth.js': `export function getAccount() {return {clubId:'fixture'}}; export function hasExcomRole(){return true}`,
@@ -34,7 +42,7 @@ after(async () => {
   else globalThis.localStorage = originalStorage
   delete globalThis.__toastyAgendaFixture
 })
-const { generateAgenda, syncAgendaWithRoleBoard } = await server.ssrLoadModule('/src/lib/mockAgendaStore.js')
+const { generateAgenda, openAgendaDraft, syncAgendaWithRoleBoard } = await server.ssrLoadModule('/src/lib/mockAgendaStore.js')
 
 test('5 PM club meetings generate networking 4:45–5:00 PM and then the SAA segment', async () => {
   const agenda = await generateAgenda(101, null)
@@ -94,4 +102,15 @@ test('TBD assignments generate and synchronize as bare TBD without TM/DTM/Guest'
  const synced=await syncAgendaWithRoleBoard(107,{...agenda,items:agenda.items.map((item)=>({...item,name:item.roleIds.length?'TM TBD':item.name}))},{readOnly:true})
  assert.ok(synced.items.filter((item)=>item.roleIds?.length).every((item)=>item.name==='TBD'))
  delete globalThis.__toastyAgendaFixture.roles
+})
+
+test('opening an upcoming meeting prepares its agenda once and skips cancelled meetings', async () => {
+  const meeting = { id: 501, hoursUntilMeeting: 4, roles: globalThis.__toastyAgendaFixture.roles ?? {} }
+  const first = openAgendaDraft(meeting)
+  assert.equal(first, openAgendaDraft(meeting))
+  const generated = await first
+  assert.ok(generated.items.length > 0)
+  const reopened = await openAgendaDraft(meeting)
+  assert.equal(reopened.items[0].id, generated.items[0].id)
+  assert.equal(await openAgendaDraft({ ...meeting, id: 502, cancelled: true }), null)
 })

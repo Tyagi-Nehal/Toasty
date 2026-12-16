@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { BookOpen, Pencil, Plus } from 'lucide-react'
 import MemberLayout from '../components/MemberLayout.jsx'
@@ -160,7 +161,7 @@ export default function PathwaysPage({ manage = false }) {
     <p className="mt-2 text-sm text-ink/60">Your club’s progress record. Official level approvals and awards are managed separately in Toastmasters Base Camp.</p>
     {canEdit && <label className="mt-5 block text-sm font-semibold">Member<select value={memberId} disabled={!!editor} onChange={(e) => { setMemberId(e.target.value); setPathId(''); setPaths([]) }} className={inputClass}><option value="">Choose a member</option>{members.map((member) => <option key={member.id} value={member.id}>{member.name} ({member.email})</option>)}</select></label>}
     {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error} <button onClick={() => setRevision((value) => value + 1)} className="underline">Reload records</button></p>}
-    {loading ? <p className="mt-6">Loading Pathways…</p> : <>
+    {loading ? <LoadingSkeleton compact layout="form" label="Loading Pathways" /> : <>
       <div className="mt-5 flex flex-wrap gap-2">{paths.map((item) => <button key={item.id} disabled={!!editor} onClick={() => setPathId(item.id)} className={`rounded-xl border px-4 py-2 text-sm font-semibold ${item.id === pathId ? 'border-primary bg-primary/10 text-primary' : 'border-accent/30 bg-white'}`}>{item.path_name}</button>)}
         {canEdit && memberId && <button disabled={!!editor} onClick={() => setEditor({ kind: 'path' })} className={buttonClass}><Plus size={16} />Add path</button>}
       </div>

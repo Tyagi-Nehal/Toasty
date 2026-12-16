@@ -1,8 +1,9 @@
+import ExplainedButton from '../components/ExplainedButton.jsx'
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import { getMeetingGuests, roleAssignees } from '../lib/meetingGuests.js'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { Clock, History, Lock, Megaphone, Plus, Printer, RotateCcw, Send, Sparkles, Trash2, X } from 'lucide-react'
+import { Clock, History, Lock, Megaphone, Plus, Printer, RotateCcw, Send, Trash2, X } from 'lucide-react'
 import MemberLayout from '../components/MemberLayout.jsx'
 import CancelledMeetingNotice from '../components/CancelledMeetingNotice.jsx'
 import AgendaPrintView from '../components/AgendaPrintView.jsx'
@@ -22,7 +23,7 @@ import {
   rescheduleAgendaTimes,
   sendAgendaToMembers,
   shortenName,
-  syncAgendaWithRoleBoard,
+  openAgendaDraft,
 } from '../lib/mockAgendaStore.js'
 import { getMeetings, renameMeeting } from '../lib/mockRolesStore.js'
 import { getMembers } from '../lib/mockRosterStore.js'
@@ -217,6 +218,9 @@ export default function AgendaEditorPage() {
   const [activeMeetingId, setActiveMeetingId] = useState(null)
   const [agenda, setAgenda] = useState(null)
   const [loadingAgenda, setLoadingAgenda] = useState(true)
+  const [loadingMeetings, setLoadingMeetings] = useState(true)
+  const [meetingLoadError, setMeetingLoadError] = useState('')
+  const [retryAgenda, setRetryAgenda] = useState(0)
   const [history, setHistory] = useState(() => getAgendaHistory())
   const [saving, setSaving] = useState(false)
   const [roster, setRoster] = useState([])
@@ -239,7 +243,8 @@ export default function AgendaEditorPage() {
       setMeetings(fetched)
       const upcoming = defaultAgendaMeeting(fetched)
       setActiveMeetingId((prev) => prev ?? upcoming?.id ?? fetched[fetched.length - 1]?.id ?? null)
-    })
+    }).catch(() => setMeetingLoadError('Could not load meetings. Reload the page to try again.'))
+      .finally(() => setLoadingMeetings(false))
     getMembers(getAccount()?.clubId).then(setRoster)
   }, [])
 
@@ -278,6 +283,10 @@ export default function AgendaEditorPage() {
     setSavingLabel(false)
   }
 
+  const activeMeeting = meetings.find((meeting) => meeting.id === activeMeetingId)
+
+  const loadCurrentDraft = useEffectEvent(() => openAgendaDraft(activeMeeting))
+
   useEffect(() => {
     if (!activeMeetingId) return
     let cancelled = false
@@ -286,20 +295,13 @@ export default function AgendaEditorPage() {
     dirtyRef.current = false
     setSaveError('')
     setPrintError('')
-    getAgenda(activeMeetingId).then(async (loaded) => {
-      if (cancelled) return
-      if (!loaded) {
-        setAgenda(null)
-        return
-      }
-      // Pull in any Role Management / self-select changes that happened
-      // since this agenda was last opened.
-      const synced = await syncAgendaWithRoleBoard(activeMeetingId, loaded)
-      if (!cancelled) setAgenda(synced)
-    }).catch((err) => { if (!cancelled) setSaveError(err.message) })
-      .finally(() => { if (!cancelled) setLoadingAgenda(false) })
+    loadCurrentDraft().then((loaded) => {
+      if (!cancelled) setAgenda(loaded)
+    }).catch((err) => {
+      if (!cancelled) setSaveError(err.message || 'Could not prepare the agenda. Try loading it again.')
+    }).finally(() => { if (!cancelled) setLoadingAgenda(false) })
     return () => { cancelled = true }
-  }, [activeMeetingId])
+  }, [activeMeetingId, activeMeeting?.cancelled, retryAgenda])
 
   useEffect(() => {
     const clearPrintAgenda = () => setPrintAgenda(null)
@@ -308,7 +310,7 @@ export default function AgendaEditorPage() {
   }, [])
 
   useAgendaDetailsUpdates(activeMeetingId, (latest) => {
-    if (dirtyRef.current || saving || latest.meetingId !== activeMeetingId) return
+    if (loadingAgenda || dirtyRef.current || saving || latest.meetingId !== activeMeetingId) return
     setAgenda((current) => mergeAgendaDetails(current, latest))
   })
 
@@ -359,11 +361,6 @@ export default function AgendaEditorPage() {
       clearTimeout(saveTimerRef.current)
       saveTimerRef.current = null
     }
-  }
-
-  async function handleGenerate() {
-    cancelPendingSave()
-    await runAgendaAction(() => generateAgenda(activeMeetingId, agenda))
   }
 
   async function runAgendaAction(action) {
@@ -479,23 +476,23 @@ export default function AgendaEditorPage() {
   }
 
   const changeSummary = agenda ? getAgendaChangeSummary(agenda) : null
-  const activeMeeting = meetings.find((m) => m.id === activeMeetingId)
   const isPast = (activeMeeting?.hoursUntilMeeting ?? 0) < 0
 
   const missingPrintFields = [!agenda?.theme?.trim() && 'Theme', !agenda?.wordOfDay?.trim() && 'Word of the Day'].filter(Boolean)
   const printDisabledReason = preparingPrint ? 'Preparing the PDF with the latest meeting details.'
     : loadingAgenda ? 'Wait for the agenda to load.'
       : saving ? 'Wait for the agenda to finish saving.'
-      : !agenda ? 'Auto-generate an agenda before printing.'
+      : !agenda ? 'A prepared agenda is required to print.'
         : missingPrintFields.length ? `Fill in ${missingPrintFields.join(' and ')} before printing.` : ''
   const generateDisabledReason = activeMeeting?.cancelled ? 'Reschedule the cancelled meeting before generating an agenda.'
     : isPast ? 'Agenda generation is available for upcoming meetings.' : ''
 
   const sendDisabledReason = activeMeeting?.cancelled ? 'Reschedule the cancelled meeting before sending an agenda.'
     : isPast ? 'Agendas can be sent for upcoming meetings.'
-      : !agenda ? 'Auto-generate an agenda before sending.'
+      : loadingAgenda ? 'Wait for the agenda to load.'
+        : !agenda ? 'A prepared agenda is required to send.'
         : missingPrintFields.length ? `Fill in ${missingPrintFields.join(' and ')} before sending.` : ''
-  const resetDisabledReason = generateDisabledReason || (!agenda ? 'Auto-generate an agenda before resetting it.' : '')
+  const resetDisabledReason = generateDisabledReason || (loadingAgenda ? 'Wait for the agenda to load.' : !agenda ? 'A prepared agenda is required to reset.' : '')
 
   const orderedMeetings = sortAgendaMeetings(meetings)
 
@@ -518,7 +515,7 @@ export default function AgendaEditorPage() {
   if (!activeMeeting) {
     return (
       <MemberLayout>
-        <LoadingSkeleton />
+        {loadingMeetings ? <LoadingSkeleton layout="agenda" /> : <p className="mx-auto max-w-6xl p-6" role={meetingLoadError ? 'alert' : undefined}>{meetingLoadError || 'No meetings are scheduled yet.'}</p>}
       </MemberLayout>
     )
   }
@@ -538,55 +535,29 @@ export default function AgendaEditorPage() {
               Build and send the agenda for the selected meeting.
             </p>
           </div>
-          <div className="flex flex-wrap gap-2.5">
-            <button
-              type="button"
-              onClick={handleGenerate}
-              disabled={Boolean(generateDisabledReason)}
-              aria-describedby={generateDisabledReason ? 'generate-agenda-reason' : undefined}
-              className="flex items-center gap-2 rounded-xl border border-primary px-4 py-2.5 text-sm font-semibold text-primary transition enabled:hover:bg-primary enabled:hover:text-cream disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <Sparkles size={16} />
-              Auto-Generate Agenda
-            </button>
-            <button
-              type="button"
+          <div className="grid w-full items-start gap-3 sm:w-auto sm:grid-cols-3">
+            <ExplainedButton
               onClick={handleReset}
-              disabled={!agenda || Boolean(generateDisabledReason)}
-              aria-describedby={!agenda || generateDisabledReason ? 'reset-agenda-reason' : undefined}
-              className="flex items-center gap-2 rounded-xl border border-accent/40 px-4 py-2.5 text-sm font-semibold text-ink/60 transition enabled:hover:border-red-300 enabled:hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-40"
+              reason={resetDisabledReason}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-accent/40 px-4 py-2.5 text-sm font-semibold text-ink/60 enabled:hover:border-red-300 enabled:hover:text-red-600 disabled:opacity-40"
             >
-              <RotateCcw size={16} />
-              Reset
-            </button>
-            <button
-              type="button"
-              disabled={Boolean(sendDisabledReason)}
+              <RotateCcw size={16} /> Reset
+            </ExplainedButton>
+            <ExplainedButton
+              reason={sendDisabledReason}
               onClick={handleSend}
-              aria-describedby={sendDisabledReason ? 'send-agenda-reason' : undefined}
-              className="flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-cream shadow-md shadow-primary/20 transition enabled:hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-cream enabled:hover:bg-primary-dark disabled:opacity-40"
             >
-              <Send size={16} />
-              Send to Members
-            </button>
-            <button
-              type="button"
-              disabled={Boolean(printDisabledReason)}
+              <Send size={16} /> Send to Members
+            </ExplainedButton>
+            <ExplainedButton
+              reason={printDisabledReason}
               onClick={handlePrint}
-              aria-describedby={printDisabledReason ? 'print-agenda-reason' : undefined}
-              className="flex items-center gap-2 rounded-xl border border-accent/40 px-4 py-2.5 text-sm font-semibold text-ink/70 transition enabled:hover:border-primary enabled:hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-accent/40 px-4 py-2.5 text-sm font-semibold text-ink/70 enabled:hover:border-primary enabled:hover:text-primary disabled:opacity-40"
             >
-              <Printer size={16} />
-              {preparingPrint ? 'Preparing PDF…' : 'Print to PDF'}
-            </button>
+              <Printer size={16} /> {preparingPrint ? 'Preparing PDF…' : 'Print to PDF'}
+            </ExplainedButton>
           </div>
-        </div>
-
-        <div className="mt-2 min-h-5 text-sm text-ink/70" aria-live="polite">
-          {generateDisabledReason && <p id="generate-agenda-reason">{generateDisabledReason}</p>}
-          {resetDisabledReason && <span id="reset-agenda-reason" className="sr-only">{resetDisabledReason}</span>}
-          {sendDisabledReason && <p id="send-agenda-reason">{sendDisabledReason}</p>}
-          {printDisabledReason && <p id="print-agenda-reason">{printDisabledReason}</p>}
         </div>
 
         <div className="mt-6 max-w-md">
@@ -646,12 +617,12 @@ export default function AgendaEditorPage() {
           </div>
         )}
 
-        {loadingAgenda ? <LoadingSkeleton compact label="Loading agenda" /> : !agenda ? (
+        {loadingAgenda ? <LoadingSkeleton compact layout="agenda" label="Preparing agenda" /> : !agenda ? (
           <div className="mt-8 flex flex-col items-center gap-3 rounded-3xl border border-dashed border-accent/40 bg-white p-12 text-center">
-            <Sparkles size={28} className="text-ink/30" />
             <p className="text-sm text-ink/60">
-              No agenda generated yet for this meeting.
+              {saveError ? 'The agenda could not be prepared.' : 'No agenda was prepared for this meeting.'}
             </p>
+            {saveError && <button type="button" onClick={() => setRetryAgenda((value) => value + 1)} className="font-semibold text-primary">Try again</button>}
           </div>
         ) : (
           <div className="mt-6 space-y-6">

@@ -1,10 +1,9 @@
 import { useAuth } from '../lib/AuthContext.jsx'
 import { useInvitation } from '../lib/InvitationContext.jsx'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import {
   Bell,
-  Check,
   Building2,
   ChevronDown,
   LogOut,
@@ -117,9 +116,22 @@ function ClubSwitcher({ account }) {
   )
 }
 
-let previousMemberTab = null
+const PersistentMemberLayout = createContext(false)
 
-export default function MemberLayout({ children, guestMeeting = null, notificationsFeed }) {
+export function MemberShell({ children }) {
+  return (
+    <MemberLayout>
+      <PersistentMemberLayout.Provider value>{children}</PersistentMemberLayout.Provider>
+    </MemberLayout>
+  )
+}
+
+export default function MemberLayout(props) {
+  const persistent = useContext(PersistentMemberLayout)
+  return persistent ? props.children : <MemberLayoutFrame {...props} />
+}
+
+function MemberLayoutFrame({ children, guestMeeting = null, notificationsFeed }) {
   const {signOut}=useAuth()
   const invitation=useInvitation()
   guestMeeting=invitation?.meetingId ?? guestMeeting
@@ -164,30 +176,18 @@ export default function MemberLayout({ children, guestMeeting = null, notificati
     const pill = pillRef.current
     const selected = nav.querySelector('[aria-current]')
     if (!selected) return
-    const previous = Array.from(nav.querySelectorAll('a')).find((link) => link.getAttribute('href') === previousMemberTab)
-    previousMemberTab = activeTab
-
     function placePill() {
-      pill.style.transform = `translate(${selected.offsetLeft}px, ${selected.offsetTop}px)`
+      pill.style.transform = `translate3d(${selected.offsetLeft}px, ${selected.offsetTop}px, 0)`
       pill.style.width = `${selected.offsetWidth}px`
       pill.style.height = `${selected.offsetHeight}px`
+      pill.style.visibility = 'visible'
     }
 
     placePill()
-    pill.style.visibility = 'visible'
-    const animation = previous && previous !== selected && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      ? pill.animate([
-        { transform: `translate(${previous.offsetLeft}px, ${previous.offsetTop}px)`, width: `${previous.offsetWidth}px`, height: `${previous.offsetHeight}px` },
-        { transform: pill.style.transform, width: pill.style.width, height: pill.style.height },
-      ], { duration: 230, easing: 'cubic-bezier(.2,.8,.2,1)' })
-      : null
     const observer = new ResizeObserver(placePill)
     observer.observe(nav)
     observer.observe(selected)
-    return () => {
-      observer.disconnect()
-      animation?.cancel()
-    }
+    return () => observer.disconnect()
   }, [activeTab])
 
   async function handleLogout() {
@@ -352,7 +352,7 @@ export default function MemberLayout({ children, guestMeeting = null, notificati
         </div>
 
         <nav ref={navigationRef} aria-label="Member navigation" className="relative mx-auto flex max-w-6xl flex-wrap items-center gap-1.5 border-t border-accent/20 px-4 py-3 sm:px-6">
-          <span ref={pillRef} aria-hidden="true" className="invisible pointer-events-none absolute top-0 left-0 rounded-full border border-primary-dark bg-primary" />
+          <span ref={pillRef} aria-hidden="true" className="invisible pointer-events-none absolute top-0 left-0 rounded-full border border-primary-dark bg-primary motion-safe:transition-[transform,width,height] motion-safe:duration-250 motion-safe:ease-out" />
           {navLinks.map(({ to, label, icon: Icon }) => {
             const active = activeTab === to
             return (
@@ -366,7 +366,7 @@ export default function MemberLayout({ children, guestMeeting = null, notificati
                     : 'text-ink/60 hover:bg-white hover:text-ink'
                 }`}
               >
-                {active ? <Check size={17} aria-hidden="true" className="shrink-0" /> : <Icon size={17} aria-hidden="true" className="shrink-0" />}
+                <Icon size={17} aria-hidden="true" className="shrink-0" />
                 {label}
               </Link>
             )

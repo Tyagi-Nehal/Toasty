@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import { useEffect, useState } from 'react'
 import {
   UserCheck2,
@@ -54,6 +55,8 @@ function emptyPreregisterRow() {
 }
 
 export default function NewMemberApprovalsPage() {
+  const [loadingPending, setLoadingPending] = useState(true)
+  const [pendingLoadError, setPendingLoadError] = useState(false)
   const [pending, setPending] = useState([])
   const [approved, setApproved] = useState([])
   const [log, setLog] = useState(() => getApprovalsLog())
@@ -68,7 +71,7 @@ export default function NewMemberApprovalsPage() {
 
   function refresh() {
     const clubId = getAccount()?.clubId
-    getPendingSignups(clubId).then(setPending)
+    getPendingSignups(clubId).then(setPending).catch(() => setPendingLoadError(true)).finally(() => setLoadingPending(false))
     getApprovedSignups(clubId).then(setApproved)
     setLog(getApprovalsLog())
     setVisitRequests(getVisitRequests())
@@ -328,7 +331,8 @@ export default function NewMemberApprovalsPage() {
             Pending Requests {pending.length > 0 && `(${pending.length})`}
           </h2>
 
-          {pending.length > 0 ? (
+          {loadingPending ? <LoadingSkeleton compact label="Loading pending requests" />
+            : pendingLoadError ? <p role="alert" className="mt-3 text-red-800">Could not load requests. Reload to try again.</p> : pending.length > 0 ? (
             <div className="mt-3 space-y-3">
               {pending.map((request) => (
                 <div

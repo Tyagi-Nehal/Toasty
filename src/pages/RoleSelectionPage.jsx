@@ -1,3 +1,4 @@
+import ExplainedButton from '../components/ExplainedButton.jsx'
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import MeetingRoleBriefing from '../components/MeetingRoleBriefing.jsx'
 import SpeechTitleForm from '../components/SpeechTitleForm.jsx'
@@ -234,22 +235,15 @@ export default function RoleSelectionPage({ invitedMeetingId = null }) {
                     Managed by the VPE
                   </p>
                 ) : (
-                  <button
-                    type="button"
+                  <ExplainedButton
                     onClick={() => setBackOutTarget({ meetingId: activeMeetingId, roleId: role.id })}
-                    disabled={activeMeeting.finalized || !isActiveMember}
-                    title={
-                      activeMeeting.finalized
-                        ? 'Roles for this meeting are finalized — ask the VPE to unlock it'
-                        : !isActiveMember
-                          ? 'Your membership is inactive — contact the Treasurer to renew'
-                          : undefined
-                    }
+                    reason={activeMeeting.finalized ? 'Roles are finalized. Ask the VPE to unlock this meeting.'
+                      : !isActiveMember ? 'Renew your membership with the Treasurer to back out.' : ''}
                     className="flex items-center gap-1.5 rounded-full bg-red-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <X size={15} />
                     Back out
-                  </button>
+                  </ExplainedButton>
                 )}
               </div>
               {role.id.startsWith('speaker-') && <SpeechTitleForm meeting={activeMeeting} roleId={role.id} />}

@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import { useEffect, useState } from 'react'
 import {
   Award,
@@ -79,10 +80,12 @@ function timeAgo(isoString) {
 
 function MainBannerUploader() {
   const [photos, setPhotos] = useState([])
+  const [loadingPhotos, setLoadingPhotos] = useState(true)
+  const [photoLoadError, setPhotoLoadError] = useState(false)
   const [uploading, setUploading] = useState(false)
 
   function refresh() {
-    getClubPagePhotos('hero', getAccount()?.clubId).then(setPhotos)
+    getClubPagePhotos('hero', getAccount()?.clubId).then(setPhotos).catch(() => setPhotoLoadError(true)).finally(() => setLoadingPhotos(false))
   }
 
   useEffect(() => {
@@ -124,7 +127,8 @@ function MainBannerUploader() {
         />
       </label>
 
-      {photos.length > 0 ? (
+      {loadingPhotos ? <LoadingSkeleton compact layout="photos" label="Loading banner photos" />
+        : photoLoadError ? <p role="alert" className="mt-3 text-red-800">Could not load photos. Reload to try again.</p> : photos.length > 0 ? (
         <div className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-4">
           {photos.map((photo) => (
             <div key={photo.id} className="group relative aspect-square overflow-hidden rounded-xl">

@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import {
   Activity,
   CalendarDays,
@@ -106,6 +107,10 @@ const quickActionsByRole = [
 export default function ExComDashboard() {
   const account = getAccount()
   const [pendingSignupsCount, setPendingSignupsCount] = useState(0)
+  const [loadingMeeting, setLoadingMeeting] = useState(true)
+  const [loadingRoster, setLoadingRoster] = useState(true)
+  const [meetingLoadError, setMeetingLoadError] = useState(false)
+  const [rosterLoadError, setRosterLoadError] = useState(false)
   const [upcomingMeeting, setUpcomingMeeting] = useState(null)
   const [recentActivity, setRecentActivity] = useState(() => getRecentActivity())
   const [members, setMembers] = useState([])
@@ -120,12 +125,12 @@ export default function ExComDashboard() {
     getMeetings().then((meetings) => {
       const upcoming = findNextActiveMeeting(meetings)
       setUpcomingMeeting(upcoming ?? meetings[meetings.length - 1] ?? null)
-    })
+    }).catch(() => setMeetingLoadError(true)).finally(() => setLoadingMeeting(false))
     if (canSeeMembers) {
       getRosterWithStatus(account?.clubId).then((list) => {
         setMembers(list)
         setPendingRenewalsCount(list.filter((m) => m.paymentStatus !== 'paid').length)
-      })
+      }).catch(() => setRosterLoadError(true)).finally(() => setLoadingRoster(false))
     }
     if (hasExcomRole('President')) {
       getAllFeedback().then((items) => setUnreadFeedbackCount(items.filter((f) => !f.read).length))
@@ -152,7 +157,7 @@ export default function ExComDashboard() {
       value: upcomingMeeting ? `${filledRoles}/${totalRoles} roles filled` : '—',
       sub: upcomingMeeting
         ? `${upcomingMeeting.dateLabel}${upcomingMeeting.time ? `, ${upcomingMeeting.time}` : ''}`
-        : 'Loading...',
+        : meetingLoadError ? 'Reload to try loading meetings again.' : 'No meetings scheduled.',
     },
     {
       key: 'renewals',
@@ -210,9 +215,16 @@ export default function ExComDashboard() {
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent/20 text-primary">
                 <Icon size={19} />
               </div>
+              {key === 'meeting' && loadingMeeting ? <div role="status" className="mt-4">
+                <span className="sr-only">Loading upcoming meeting</span>
+                <div aria-hidden="true" className="skeleton-shimmer h-7 w-36 rounded" />
+                <p className="mt-1 text-sm font-medium text-ink/70">{label}</p>
+                <div aria-hidden="true" className="skeleton-shimmer mt-1 h-4 w-28 rounded" />
+              </div> : <>
               <p className="mt-3 text-2xl font-extrabold text-ink">{value}</p>
               <p className="text-sm font-medium text-ink/70">{label}</p>
               <p className="mt-0.5 text-xs text-ink/40">{sub}</p>
+              </>}
             </Link>
           ))}
         </div>
@@ -310,7 +322,7 @@ export default function ExComDashboard() {
                 ))}
               </div>
             ) : (
-              <p className="mt-4 text-sm text-ink/50">Loading members...</p>
+              loadingRoster ? <LoadingSkeleton compact label="Loading members" /> : <p className="mt-4 text-sm text-ink/70">{rosterLoadError ? 'Could not load members. Reload to try again.' : 'No members on the roster yet.'}</p>
             )}
           </div>
         )}
