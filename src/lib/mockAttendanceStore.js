@@ -22,7 +22,7 @@ import {
 // stays >= 0 all day on the meeting's own date, but the Secretary needs to
 // take attendance that same evening, right after the meeting ends.
 export async function getRecentMeetingsForAttendance(limit = 5) {
-  const meetings = await getMeetings()
+  const meetings = await getMeetings({ includeAgendaTiming: true })
   return meetings
     .filter((m) => m.date && m.date <= clubDate(m.timezone || 'UTC') && !m.cancelled)
     .slice(-limit)

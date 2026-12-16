@@ -1,6 +1,7 @@
+import { clubDate } from '../lib/clubSchedule.js'
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import MeetingDateSelect from '../components/MeetingDateSelect.jsx'
-import { defaultAgendaMeeting } from '../lib/agendaDetails.js'
+import { defaultAgendaMeeting, nextCalendarMeeting } from '../lib/agendaDetails.js'
 import { useEffect, useState } from 'react'
 import {
   FileText,
@@ -20,7 +21,7 @@ import CancelledMeetingNotice from '../components/CancelledMeetingNotice.jsx'
 import MOMPrintView from '../components/MOMPrintView.jsx'
 import { blankMOM } from '../data/mockMOM.js'
 import { getSubmittedMOM, saveSubmittedMOM } from '../lib/mockMOMStore.js'
-import { findNextActiveMeeting, getMeetings } from '../lib/mockRolesStore.js'
+import { getMeetings } from '../lib/mockRolesStore.js'
 
 const inputClass =
   'w-full rounded-xl border border-accent/40 bg-cream px-3.5 py-2.5 text-sm text-ink placeholder:text-ink/40 focus:border-primary focus:outline-none disabled:cursor-not-allowed disabled:opacity-60'
@@ -87,7 +88,7 @@ export default function MOMPage() {
   const [loadError, setLoadError] = useState('')
 
   useEffect(() => {
-    getMeetings().then((fetched) => {
+    getMeetings({ includeAgendaTiming: true }).then((fetched) => {
       setMeetings(fetched)
       const upcoming = defaultAgendaMeeting(fetched)
       setActiveMeetingId((prev) => prev ?? upcoming?.id ?? fetched[fetched.length - 1]?.id ?? null)
@@ -137,9 +138,9 @@ export default function MOMPage() {
   // nothing further out, since there's nothing to record for a meeting
   // that's still weeks away. As each meeting happens it drops into the
   // "past" half of this filter and the new next meeting appears.
-  const nextActive = findNextActiveMeeting(meetings)
+  const nextActive = nextCalendarMeeting(meetings)
   const visibleMeetings = meetings.filter(
-    (m) => (m.hoursUntilMeeting ?? -1) < 0 || m.id === nextActive?.id,
+    (m) => m.date <= clubDate(m.timezone) || m.id === nextActive?.id,
   )
 
   function setField(key, value) {

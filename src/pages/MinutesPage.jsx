@@ -223,7 +223,7 @@ export default function MinutesPage() {
     let active = true
     setLoading(true)
     setLoadError(false)
-    ;(invitedMeetings ? Promise.resolve(invitedMeetings) : getMeetings()).then(async (meetings) => {
+    ;(invitedMeetings ? Promise.resolve(invitedMeetings) : getMeetings({ includeAgendaTiming: true })).then(async (meetings) => {
       const submittedByMeetingId = await getAllSubmittedMOMs(invitedMeetings?.map((meeting)=>meeting.id))
       if (!active) return
       const withMom = meetings

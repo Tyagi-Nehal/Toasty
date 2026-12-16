@@ -25,11 +25,15 @@ export function clubDate(timeZone = 'UTC', now = new Date()) {
   return `${part('year')}-${part('month')}-${part('day')}`
 }
 
-// Convert a club-local wall clock to an instant using its actual UTC offset.
-// Iteration accounts for DST; day-end avoids ambiguous changeover hours.
 export function clubDayEnd(date, timeZone) {
+  return clubTime(date, timeZone, 23 * 60 + 59, 59)
+}
+
+// Convert a club-local wall clock to an instant using its actual UTC offset.
+// Minutes outside the given day carry into the adjoining calendar date.
+export function clubTime(date, timeZone, minutes, seconds = 0) {
   const [year, month, day] = date.split('-').map(Number)
-  const wall = Date.UTC(year, month - 1, day, 23, 59, 59)
+  const wall = Date.UTC(year, month - 1, day, 0, minutes, seconds)
   let instant = wall
   const formatter = new Intl.DateTimeFormat('en-US', {
     timeZone, year: 'numeric', month: '2-digit', day: '2-digit',

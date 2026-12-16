@@ -1,6 +1,6 @@
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import MeetingDateSelect from '../components/MeetingDateSelect.jsx'
-import { defaultAgendaMeeting } from '../lib/agendaDetails.js'
+import { defaultAgendaMeeting, nextCalendarMeeting } from '../lib/agendaDetails.js'
 import { useEffect, useState } from 'react'
 import {
   ClipboardCheck,
@@ -18,7 +18,7 @@ import {
   getAttendanceForMeeting,
   submitAttendance,
 } from '../lib/mockAttendanceStore.js'
-import { findNextActiveMeeting, getMeetings } from '../lib/mockRolesStore.js'
+import { getMeetings } from '../lib/mockRolesStore.js'
 
 export default function AttendancePage() {
   const [recentMeetings, setRecentMeetings] = useState([])
@@ -44,7 +44,7 @@ export default function AttendancePage() {
     })
     // Informational only — attendance still can't be taken for a meeting
     // that hasn't happened yet, this just shows what's coming up.
-    getMeetings().then((meetings) => setNextMeeting(findNextActiveMeeting(meetings)))
+    getMeetings({ includeAgendaTiming: true }).then((meetings) => setNextMeeting(nextCalendarMeeting(meetings)))
   }, [])
 
   useEffect(() => {

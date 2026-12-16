@@ -10,8 +10,8 @@ import MemberLayout from '../components/MemberLayout.jsx'
 import { getAccount } from '../lib/mockAuth.js'
 import { useAgendaDetailsUpdates } from '../lib/useAgendaDetailsUpdates.js'
 import { getAgenda, mergeAgendaDetails, getAgendaChangeSummary, syncAgendaWithRoleBoard } from '../lib/mockAgendaStore.js'
-import { findNextActiveMeeting, getMeetings } from '../lib/mockRolesStore.js'
-import { hasMeetingLink, hasVenue, isMeetingLink } from '../lib/agendaDetails.js'
+import { getMeetings } from '../lib/mockRolesStore.js'
+import { defaultAgendaMeeting, hasMeetingLink, hasVenue, isMeetingLink } from '../lib/agendaDetails.js'
 
 function formatTimestamp(iso) {
   if (!iso) return null
@@ -251,12 +251,9 @@ export default function AgendaPage() {
     setLoading(true)
     setLoadingAgenda(null)
     setError('')
-    ;(invitedMeetings ? Promise.resolve(invitedMeetings) : getMeetings()).then(async (meetings) => {
+    ;(invitedMeetings ? Promise.resolve(invitedMeetings) : getMeetings({ includeAgendaTiming: true })).then(async (meetings) => {
       if (cancelled) return
-      // Nearest active (not cancelled) upcoming meeting first; fall back
-      // to the most recent one.
-      const upcoming = findNextActiveMeeting(meetings)
-      const target = meetings.find((candidate) => candidate.id === requestedMeetingId) ?? upcoming ?? meetings[meetings.length - 1]
+      const target = meetings.find((candidate) => candidate.id === requestedMeetingId) ?? defaultAgendaMeeting(meetings)
       setMeeting(target ?? null)
       if (target) {
         const loaded = await getAgenda(target.id)

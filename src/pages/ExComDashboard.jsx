@@ -1,3 +1,4 @@
+import { defaultAgendaMeeting } from '../lib/agendaDetails.js'
 import {
   Activity,
   CalendarDays,
@@ -23,7 +24,6 @@ import MonthlyWinnersBanner from '../components/MonthlyWinnersBanner.jsx'
 import Avatar from '../components/Avatar.jsx'
 import { getAccount, hasExcomRole } from '../lib/mockAuth.js'
 import {
-  findNextActiveMeeting,
   getMeetings,
   getNotifications as getRoleNotifications,
 } from '../lib/mockRolesStore.js'
@@ -143,9 +143,8 @@ export default function ExComDashboard({ loadingAccount = false } = {}) {
       getPendingSignups(clubId).then((signups) => setPendingSignupsCount(signups.length))
         .catch(() => setPendingSignupsCount('—')).finally(() => setLoadingApprovals(false))
     }
-    getMeetings().then((meetings) => {
-      const upcoming = findNextActiveMeeting(meetings)
-      setUpcomingMeeting(upcoming ?? meetings[meetings.length - 1] ?? null)
+    getMeetings({ includeAgendaTiming: true }).then((meetings) => {
+      setUpcomingMeeting(defaultAgendaMeeting(meetings) ?? null)
     }).catch(() => setMeetingLoadError(true)).finally(() => setLoadingMeeting(false))
     if (canSeeMembers) {
       getRosterWithStatus(clubId).then((list) => {

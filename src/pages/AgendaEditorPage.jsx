@@ -235,11 +235,11 @@ export default function AgendaEditorPage() {
   const dirtyRef = useRef(false)
 
   function refreshMeetings() {
-    return getMeetings().then(setMeetings)
+    return getMeetings({ includeAgendaTiming: true }).then(setMeetings)
   }
 
   useEffect(() => {
-    getMeetings().then((fetched) => {
+    getMeetings({ includeAgendaTiming: true }).then((fetched) => {
       setMeetings(fetched)
       const upcoming = defaultAgendaMeeting(fetched)
       setActiveMeetingId((prev) => prev ?? upcoming?.id ?? fetched[fetched.length - 1]?.id ?? null)

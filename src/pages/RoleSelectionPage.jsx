@@ -209,7 +209,7 @@ export default function RoleSelectionPage({ invitedMeetingId = null }) {
   const refresh = useCallback(() => {
     const email = getAccount()?.email
     const roster = email && !invitedView ? getRosterStatusForEmail(email).catch(() => null) : Promise.resolve(null)
-    const meetingsRequest = invitedView ? getInvitedMeetings() : getMeetings()
+    const meetingsRequest = invitedView ? getInvitedMeetings() : getMeetings({ includeAgendaTiming: true })
     const settingsRequest = invitedView ? Promise.resolve({ bookingMeetingCount: 0 }) : getClubConfigurations()
     return Promise.all([meetingsRequest, settingsRequest, roster]).then(([fetched, settings, member]) => {
       if(invitedClubId)fetched=fetched.filter((meeting)=>meeting.clubId===invitedClubId)

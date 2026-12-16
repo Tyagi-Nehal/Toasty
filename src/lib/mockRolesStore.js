@@ -16,7 +16,7 @@ import { ADD_SPEAKER_VALUE, numberedRole, pairAssignmentSnapshot, evaluatorManag
 import { supabase } from './supabaseClient.js'
 import { getClubConfigurations } from './clubConfigurations.js'
 import { getUpcomingBookingMeetings } from './meetingBooking.js'
-import { clubDayEnd } from './clubSchedule.js'
+import { clubDate, clubDayEnd, clubTime } from './clubSchedule.js'
 import {
   getMembers,
   getRoleHistory,
@@ -36,6 +36,8 @@ import {
 } from './mockPointsStore.js'
 import { getEmailForRole } from './mockExcomRegistry.js'
 import { getClubById } from './mockClubRegistry.js'
+import { getAgenda } from './mockAgendaStore.js'
+import { agendaRolloverTime } from './agendaDetails.js'
 
 const LOG_KEY = 'toasty_role_notifications'
 const MAX_LOG_ENTRIES = 25
@@ -345,7 +347,21 @@ async function fillFixedOfficerRoles(views) {
   return filledAny
 }
 
-export async function getMeetings() {
+async function withAgendaTiming(meetings) {
+  const now = new Date()
+  return Promise.all(meetings.map(async (meeting) => {
+    if (meeting.cancelled || !meeting.date) return meeting
+    const today = clubDate(meeting.timezone, now)
+    const yesterday = clubDate(meeting.timezone, clubTime(today, meeting.timezone, -12 * 60))
+    if (meeting.date !== today && meeting.date !== yesterday) return meeting
+    // Use the existing authorized agenda read. A missing or inaccessible
+    // agenda leaves the meeting available until the end of its local date.
+    const agenda = await getAgenda(meeting.id).catch(() => null)
+    return { ...meeting, agendaRolloverAt: agendaRolloverTime(meeting, agenda) }
+  }))
+}
+
+export async function getMeetings({ includeAgendaTiming = false } = {}) {
   if (getAccount()?.clubId) {
     const { error } = await supabase.rpc('ensure_upcoming_club_meetings')
     if (error) throw new Error(error.message || 'Could not prepare the upcoming meeting schedule.')
@@ -357,7 +373,7 @@ export async function getMeetings() {
     const filledOfficers = await fillFixedOfficerRoles(views)
     if (ranAutoAssign || filledOfficers) views = await fetchRawViews()
   }
-  return views
+  return includeAgendaTiming ? withAgendaTiming(views) : views
 }
 
 export async function getInvitedMeetings() {
@@ -661,8 +677,7 @@ export async function unfinalizeMeeting(meetingId) {
 }
 
 // The single meeting that's next up: not cancelled, not yet happened.
-// Used to restrict Finalize to only ever this one meeting, and to pick
-// sane defaults for "next meeting" tabs/widgets across the app.
+// Used to restrict Finalize to only ever this one meeting, and to decide when automated role assignment is due.
 export function findNextActiveMeeting(meetings) {
   return meetings.find((m) => !m.cancelled && (m.hoursUntilMeeting ?? -1) >= 0) ?? null
 }

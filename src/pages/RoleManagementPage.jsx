@@ -113,9 +113,8 @@ export default function RoleManagementPage() {
   const activeMeeting = meetings.find((m) => m.id === activeMeetingId)
 
   function refresh() {
-    const loadingMeetings = getMeetings().then((fetched) => {
+    const loadingMeetings = getMeetings({ includeAgendaTiming: true }).then((fetched) => {
       setMeetings(fetched)
-      // Match the agenda editor: nearest non-cancelled date after today.
       // Preserve the user's selection when role actions refresh the data.
       const upcoming = defaultAgendaMeeting(fetched)
       setActiveMeetingId(

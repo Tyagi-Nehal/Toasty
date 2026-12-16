@@ -1,4 +1,4 @@
-import { clubDate } from './clubSchedule.js'
+import { clockMinutes, clubDate, clubTime } from './clubSchedule.js'
 
 export const MEETING_MODES = ['Online', 'Offline', 'Hybrid']
 
@@ -46,13 +46,43 @@ export function sortAgendaMeetings(meetings) {
   return [...meetings].sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999') || a.id - b.id)
 }
 
+const minutesPerDay = 24 * 60
+const gracePeriodMs = 60 * 60 * 1000
+
+export function agendaRolloverTime(meeting, agenda) {
+  const end = clockMinutes(agenda?.overallEndTime)
+    ?? clockMinutes(agenda?.items?.at(-1)?.endTime)
+  if (!meeting.date || end === null) return null
+
+  const scheduledStart = clockMinutes(meeting.time)
+  const agendaStart = clockMinutes(agenda?.overallStartTime) ?? scheduledStart
+  let endMinutes = end
+  if (agendaStart !== null) {
+    // Networking may start on the previous date for a midnight meeting.
+    // Anchor the agenda start to the day nearest the scheduled start.
+    let start = agendaStart
+    if (scheduledStart !== null && agendaStart - scheduledStart > minutesPerDay / 2) start -= minutesPerDay
+    if (scheduledStart !== null && scheduledStart - agendaStart > minutesPerDay / 2) start += minutesPerDay
+    endMinutes = start + (end - agendaStart + minutesPerDay) % minutesPerDay
+  }
+
+  return clubTime(meeting.date, meeting.timezone || 'UTC', endMinutes).getTime() + gracePeriodMs
+}
+
+function isCurrentOrUpcoming(meeting, now) {
+  if (meeting.cancelled || !meeting.date) return false
+  const cutoff = meeting.agendaRolloverAt
+  if (cutoff != null) return now.getTime() < cutoff
+  return meeting.date >= clubDate(meeting.timezone, now)
+}
+
+export function nextCalendarMeeting(meetings, now = new Date()) {
+  return sortAgendaMeetings(meetings).find((meeting) => isCurrentOrUpcoming(meeting, now))
+}
+
 export function defaultAgendaMeeting(meetings, now = new Date()) {
-  const timeZone = meetings.find((meeting) => meeting.timezone)?.timezone
-  const today = timeZone ? clubDate(timeZone, now)
-    : `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
   const ordered = sortAgendaMeetings(meetings)
-  return ordered.find((m) => !m.cancelled && m.date > today)
-    ?? ordered.find((m) => !m.cancelled && m.date === today)
-    ?? ordered.filter((m) => !m.cancelled).at(-1)
+  return ordered.find((meeting) => isCurrentOrUpcoming(meeting, now))
+    ?? ordered.findLast((meeting) => !meeting.cancelled)
     ?? ordered.at(-1)
 }
