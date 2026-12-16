@@ -137,7 +137,7 @@ test('member navbar keeps one parent tab active on officer, profile, and meeting
   assert.equal(activeHref(path(42,'attendance'), { meetingId:42, view:'attendance', path, meetings:[{ id:42 }] }), path(42,'attendance'))
 })
 
-test('speaker-only assignments render an empty introductions panel', async () => {
+test('speaker-only and evaluator-only assignments render an empty introductions panel', async () => {
   const { default: MeetingRoleBriefing } = await server.ssrLoadModule('/src/components/MeetingRoleBriefing.jsx')
   const render = (myRoleIds, cancelled = false) => renderToStaticMarkup(
     createElement(MeetingRoleBriefing, { meeting: { id: 42, myRoleIds, cancelled } }),
@@ -145,7 +145,16 @@ test('speaker-only assignments render an empty introductions panel', async () =>
   assert.match(render(['speaker-1']), /You won’t be introducing anyone at this meeting/)
   assert.doesNotMatch(render(['speaker-1']), /Loading meeting introductions|Speech title/)
   assert.match(render(['speaker-1', 'tmod']), /Loading meeting introductions/)
-  assert.match(render(['evaluator-1']), /Loading meeting introductions/)
+  assert.match(render(['evaluator-1']), /You won’t be introducing anyone at this meeting/)
+  assert.doesNotMatch(render(['evaluator-1']), /Loading meeting introductions|Speech title/)
+  assert.match(render(['evaluator-1', 'ge']), /Loading meeting introductions/)
+  const { default: MeetingSpeechDetails } = await server.ssrLoadModule('/src/components/MeetingSpeechDetails.jsx')
+  const evaluatorCard = renderToStaticMarkup(createElement(MeetingSpeechDetails, {
+    roleId: 'evaluator-1', meeting: { id: 42, roles: {} },
+  }))
+  assert.match(evaluatorCard, /Speech to evaluate/)
+  assert.match(evaluatorCard, /Loading the assigned speech/)
+
   assert.equal(render(['speaker-1'], true), '')
   assert.equal(render([]), '')
 })
