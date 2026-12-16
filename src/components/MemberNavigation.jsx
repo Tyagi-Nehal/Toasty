@@ -23,7 +23,11 @@ export default function MemberNavigation({ links, activeTab, label = 'Member nav
     const pill = pillRef.current
 
     function update() {
-      setCompact(spread ? row.scrollWidth > row.clientWidth : row.getBoundingClientRect().width > nav.clientWidth)
+      const lastLink = row.lastElementChild
+      // A moving pill or a focus outline can extend past the row without making the links wider.
+      const rowBounds = row.getBoundingClientRect()
+      const linksFit = !lastLink || lastLink.getBoundingClientRect().right <= rowBounds.right + 0.5
+      setCompact(spread ? !linksFit : rowBounds.width > nav.clientWidth)
       const current = row.querySelector('[aria-current]')
       if (!current) {
         pill.style.visibility = 'hidden'
