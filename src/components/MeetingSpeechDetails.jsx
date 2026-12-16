@@ -1,9 +1,51 @@
+import SkeletonText from './SkeletonText.jsx'
 import LoadingSkeleton from './LoadingSkeleton.jsx'
 import { useEffect, useId, useState } from 'react'
 import { getMeetingRoleBriefing } from '../lib/meetingIntroductions.js'
 import { getAccount } from '../lib/mockAuth.js'
 import { PATH_GROUPS, getPathways } from '../lib/pathwaysStore.js'
 import { getMeetingSpeeches, saveMeetingSpeech, saveGuestMeetingSpeech } from '../lib/meetingSpeeches.js'
+
+function EvaluationDetailsSkeleton() {
+  return <LoadingSkeleton compact spacing="mt-2" label="Loading the assigned speech">
+    <div className="space-y-1 text-sm">
+      <p><SkeletonText className="w-28" /></p>
+      <p><SkeletonText className="w-44" /></p>
+      <p><SkeletonText className="w-60" /></p>
+    </div>
+  </LoadingSkeleton>
+}
+
+const projectHint = 'For a project with multiple parts, enter 4.1 for Project 4 Part 1 or 4.2 for Part 2.'
+const speechFields = 'mt-3 grid gap-3 sm:grid-cols-3'
+const speechInput = 'mt-1 block w-full rounded-lg border border-accent/30 bg-cream px-3 py-2 text-sm'
+
+function SpeakerDetailsSkeleton() {
+  return <LoadingSkeleton compact spacing="mt-0" label="Loading speech details">
+    <div>
+      <div className={speechFields}>
+        {['Pathway', 'Level', 'Project number'].map((label) => (
+          <div key={label} className="text-sm">
+            <SkeletonText>{label}</SkeletonText>
+            <div className={`${speechInput} skeleton-shimmer`}>&nbsp;</div>
+            {label === 'Project number' && <p className="invisible mt-1 text-xs">{projectHint}</p>}
+          </div>
+        ))}
+      </div>
+      <div className="skeleton-shimmer mt-3 inline-block rounded-full px-4 py-2 text-sm font-semibold">
+        <span className="invisible">Save speech details</span>
+      </div>
+    </div>
+  </LoadingSkeleton>
+}
+
+export function MeetingSpeechDetailsSkeleton({ roleId }) {
+  const speaker = roleId.startsWith('speaker-')
+  return <div className="mt-4 border-t border-accent/20 pt-4">
+    <p className="font-semibold text-ink">{speaker ? 'My speech details' : 'Speech to evaluate'}</p>
+    {speaker ? <SpeakerDetailsSkeleton /> : <EvaluationDetailsSkeleton />}
+  </div>
+}
 
 function EvaluationSpeechDetails({ meeting, roleId }) {
   const speakerRoleId = roleId.replace('evaluator-', 'speaker-')
@@ -39,13 +81,7 @@ function EvaluationSpeechDetails({ meeting, roleId }) {
     <section className="mt-4 border-t border-accent/20 pt-4" aria-label="Speech to evaluate">
       <h3 className="font-semibold text-ink">Speech to evaluate</h3>
       {error ? <p role="alert" className="mt-2 text-sm text-red-700">{error}</p> : details === undefined ? (
-        <LoadingSkeleton compact spacing="mt-2" label="Loading the assigned speech">
-          <div className="space-y-1">
-            <div className="skeleton-shimmer h-5 w-28 rounded" />
-            <div className="skeleton-shimmer h-5 w-44 rounded" />
-            <div className="skeleton-shimmer h-5 w-60 max-w-full rounded" />
-          </div>
-        </LoadingSkeleton>
+        <EvaluationDetailsSkeleton />
       ) : speakerName ? (
         <div className="mt-2 space-y-1 text-sm text-ink/70">
           <p className="font-medium text-ink">{speakerName}</p>
@@ -105,22 +141,19 @@ function SpeakerSpeechDetails({ meeting, roleId, invitedView }) {
       setSaving(false)
     }
   }
-  const input = 'mt-1 block w-full rounded-lg border border-accent/30 bg-cream px-3 py-2 text-sm'
   return <section className="mt-4 border-t border-accent/20 pt-4" aria-label="My speech details">
     <h3 className="font-semibold text-ink">My speech details</h3>
-    {loading ? <LoadingSkeleton compact spacing="mt-3" label="Loading speech details">
-      <div className="grid gap-3 sm:grid-cols-3">{[0, 1, 2].map((field) => <div key={field} className="space-y-1"><div className="skeleton-shimmer h-5 w-24 rounded" /><div className="skeleton-shimmer h-9 rounded-lg" /></div>)}</div>
-    </LoadingSkeleton> : paths.length ? <form onSubmit={save}>
-      <fieldset disabled={saving} className="mt-3 grid gap-3 sm:grid-cols-3">
-        <label className="text-sm">Pathway<select required className={input} value={form.enrollmentId} onChange={(event) => setForm({ ...form, enrollmentId: event.target.value })}>
+    {loading ? <SpeakerDetailsSkeleton /> : paths.length ? <form onSubmit={save}>
+      <fieldset disabled={saving} className={speechFields}>
+        <label className="text-sm">Pathway<select required className={speechInput} value={form.enrollmentId} onChange={(event) => setForm({ ...form, enrollmentId: event.target.value })}>
           {paths.map((path) => <option key={path.id} value={path.id}>{path.path_name}</option>)}
         </select></label>
-        <label className="text-sm">Level<input type="number" min="1" max="5" step="1" required className={input} value={form.level} onChange={(event) => setForm({ ...form, level: event.target.value })} /></label>
+        <label className="text-sm">Level<input type="number" min="1" max="5" step="1" required className={speechInput} value={form.level} onChange={(event) => setForm({ ...form, level: event.target.value })} /></label>
         <div>
           <label className="block text-sm">Project number
-            <input type="number" min="1" max="2147483647" step="any" required className={input} aria-describedby={projectHintId} value={form.projectNumber} onChange={(event) => setForm({ ...form, projectNumber: event.target.value })} />
+            <input type="number" min="1" max="2147483647" step="any" required className={speechInput} aria-describedby={projectHintId} value={form.projectNumber} onChange={(event) => setForm({ ...form, projectNumber: event.target.value })} />
           </label>
-          <p id={projectHintId} className="mt-1 text-xs text-ink/70">For a project with multiple parts, enter 4.1 for Project 4 Part 1 or 4.2 for Part 2.</p>
+          <p id={projectHintId} className="mt-1 text-xs text-ink/70">{projectHint}</p>
         </div>
       </fieldset>
       <button disabled={saving} className="mt-3 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-cream disabled:opacity-50">{saving ? 'Saving…' : 'Save speech details'}</button>

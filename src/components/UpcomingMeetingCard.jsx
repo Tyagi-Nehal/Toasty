@@ -8,6 +8,8 @@ export default function UpcomingMeetingCard({ meeting, membership, onBackOut }) 
   const invitation=useInvitation()
   const myRoles = getMeetingRoleEntries(meeting.roles).filter((role) => meeting.myRoleIds?.includes(role.id))
   const inactive = membership?.isActive !== true
+  const rolesPreview = { meetingId: meeting.id, roleIds: myRoles.map(({ id }) => id), finalized: meeting.finalized, inactive,
+    assignedRoleIds: Object.entries(meeting.roles).filter(([, role]) => ['taken', 'auto'].includes(role.status)).map(([id]) => id) }
   const rolesPath = invitation ? invitation.path(meeting.id, 'roles') : `/roles?meeting=${meeting.id}`
   return (
     <article className="rounded-2xl border border-accent/25 p-4">
@@ -25,7 +27,7 @@ export default function UpcomingMeetingCard({ meeting, membership, onBackOut }) 
               : inactive ? 'View the available roles. Active membership is required to book.'
                 : 'Choose a role for this meeting.'}
           </p>
-          <Link to={rolesPath} className="mt-3 inline-block rounded-full bg-primary px-4 py-2 text-sm font-semibold text-cream">
+          <Link to={rolesPath} state={{ rolesPreview }} className="mt-3 inline-block rounded-full bg-primary px-4 py-2 text-sm font-semibold text-cream">
             {invitation || meeting.finalized || inactive ? 'View roles' : 'Book a slot'}
           </Link>
         </div>
@@ -55,7 +57,7 @@ export default function UpcomingMeetingCard({ meeting, membership, onBackOut }) 
               </div>
             )
           })}
-          <Link to={rolesPath} className="inline-block rounded-full bg-primary px-4 py-2 text-sm font-semibold text-cream">
+          <Link to={rolesPath} state={{ rolesPreview }} className="inline-block rounded-full bg-primary px-4 py-2 text-sm font-semibold text-cream">
             View my roles
           </Link>
         </div>

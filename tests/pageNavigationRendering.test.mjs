@@ -140,7 +140,7 @@ test('member navbar keeps one parent tab active on officer, profile, and meeting
 test('speaker-only and evaluator-only assignments render an empty introductions panel', async () => {
   const { default: MeetingRoleBriefing } = await server.ssrLoadModule('/src/components/MeetingRoleBriefing.jsx')
   const render = (myRoleIds, cancelled = false) => renderToStaticMarkup(
-    createElement(MeetingRoleBriefing, { meeting: { id: 42, myRoleIds, cancelled } }),
+    createElement(MeetingRoleBriefing, { meeting: { id: 42, myRoleIds, cancelled, roles: { ge: { status: 'taken' }, timer: { status: 'taken' } } } }),
   )
   assert.match(render(['speaker-1']), /You won’t be introducing anyone at this meeting/)
   assert.doesNotMatch(render(['speaker-1']), /Loading meeting introductions|Speech title/)
@@ -174,7 +174,7 @@ test('data-loading views reserve the same width and card layout as their pages',
   for (const [path, label, shape] of [
     ['/club/test-club', 'Loading club', /lg:grid-cols-6/],
     ['/excom-dashboard', 'Loading members', /mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3/],
-    ['/roles', 'Loading meeting roles', /Select Your Role.*Meeting date.*Loading meeting dates.*Sergeant at Arms.*Prepared Speaker 1/s],
+    ['/roles', 'Loading meeting roles', /Select Your Role.*Meeting date.*Loading meeting dates.*My speech details.*Your meeting introductions.*Sergeant at Arms.*Prepared Speaker 1/s],
     ['/agenda', 'Loading agenda', /table-fixed.*Start Time.*End Time.*Segment.*Role Player.*Name.*sm:hidden/s],
     ['/minutes', 'Loading minutes', /Minutes of Meeting.*Meeting date.*Loading meeting dates.*Meeting Details.*Sergeant at Arms.*Presiding Officer.*Toastmaster of the Day/s],
     ['/attendance-log', 'Loading attendance', /max-w-2xl/],

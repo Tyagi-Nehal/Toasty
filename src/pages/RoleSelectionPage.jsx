@@ -1,13 +1,13 @@
 import ExplainedButton from '../components/ExplainedButton.jsx'
 import SkeletonText from '../components/SkeletonText.jsx'
-import { DEFAULT_ROLE_IDS, meetingRoleDefinitions } from '../data/roleCatalog.js'
-import MeetingRoleBriefing from '../components/MeetingRoleBriefing.jsx'
+import { DEFAULT_ROLE_IDS, getRoleDefinition, meetingRoleDefinitions } from '../data/roleCatalog.js'
+import MeetingRoleBriefing, { IntroductionCardsSkeleton } from '../components/MeetingRoleBriefing.jsx'
 import SpeechTitleForm from '../components/SpeechTitleForm.jsx'
 import { useInvitation } from '../lib/InvitationContext.jsx'
 import InvitedMeetingAgenda from '../components/InvitedMeetingAgenda.jsx'
-import MeetingSpeechDetails from '../components/MeetingSpeechDetails.jsx'
+import MeetingSpeechDetails, { MeetingSpeechDetailsSkeleton } from '../components/MeetingSpeechDetails.jsx'
 import { useCallback, useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import { CheckCircle2, X, Lock, CircleDot, ShieldCheck } from 'lucide-react'
 import MemberLayout from '../components/MemberLayout.jsx'
 import BackOutRoleModal from '../components/BackOutRoleModal.jsx'
@@ -123,10 +123,65 @@ function RolesContent({
 }
 
 const defaultRoleRows = meetingRoleDefinitions(DEFAULT_ROLE_IDS)
+const assignmentCardClass = 'mt-6 rounded-3xl border border-primary/30 bg-white p-5'
+const assignmentHeaderClass = 'flex flex-wrap items-center justify-between gap-3'
+const backOutButtonClass = 'flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold'
+
+function AssignedRoleSkeleton({ roleId, invitedView, reason }) {
+  const role = getRoleDefinition(roleId)
+  return (
+    <div className={assignmentCardClass} aria-hidden="true">
+      <div className={assignmentHeaderClass}>
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide"><SkeletonText>Auto-assigned by VPE</SkeletonText></p>
+          <p className="mt-1 text-lg font-bold"><SkeletonText>{role?.name ?? 'Meeting role'}</SkeletonText></p>
+          <p className="text-sm"><SkeletonText>{role?.description ?? 'Assigned role details'}</SkeletonText></p>
+        </div>
+        {invitedView || VPE_ONLY_ROLE_IDS.includes(roleId) ? (
+          <p className="text-xs"><SkeletonText>Managed by the VPE</SkeletonText></p>
+        ) : (
+          <div>
+            <div className={`${backOutButtonClass} skeleton-shimmer w-max`}>
+              <X size={15} className="invisible" /><span className="invisible">Back out</span>
+            </div>
+            {reason && <p className="invisible mt-1.5 max-w-52 text-xs font-medium leading-snug">{reason}</p>}
+          </div>
+        )}
+      </div>
+      {roleId.startsWith('speaker-') && <div className="mt-4 border-t border-accent/20 pt-4">
+        <p className="text-sm font-semibold"><SkeletonText>Speech title</SkeletonText></p>
+        <div className="skeleton-shimmer mt-2 h-[38px] rounded-lg" />
+        <div className="skeleton-shimmer mt-3 h-9 w-36 rounded-full" />
+      </div>}
+      {/^(speaker|evaluator)-/.test(roleId) && <MeetingSpeechDetailsSkeleton roleId={roleId} />}
+      {['saa', 'tmod', 'grammarian'].includes(roleId) && <div className="mt-4 space-y-3 border-t border-accent/20 pt-4">
+        <div className="skeleton-shimmer h-4 w-48 rounded" />
+        <div className="skeleton-shimmer h-10 rounded-lg" />
+        {roleId !== 'tmod' && <div className="skeleton-shimmer h-10 rounded-lg" />}
+        <div className="skeleton-shimmer h-9 w-36 rounded-full" />
+      </div>}
+    </div>
+  )
+}
 
 export function RolesPageSkeleton({ invitedView = false } = {}) {
+  const { search, state } = useLocation()
+  const invitation = useInvitation()
+  const meetingId = invitation?.meetingId ?? Number(new URLSearchParams(search).get('meeting'))
+  const hinted = state?.rolesPreview?.meetingId === meetingId ? state.rolesPreview : null
+  const invitedMeeting = invitation?.meetings.find(({ id }) => id === meetingId)
+  const roleIds = invitedMeeting?.myRoleIds ?? hinted?.roleIds ?? ['speaker-1']
+  const reason = hinted?.finalized ? 'Roles are finalized. Ask the VPE to unlock this meeting.'
+    : hinted?.inactive ? 'Renew your membership with the Treasurer to back out.' : ''
+
   return (
     <RolesContent invitedView={invitedView} meetings={[]} bookingMeetings={[]} loading>
+      {roleIds.map((roleId) => <AssignedRoleSkeleton key={roleId} roleId={roleId} invitedView={invitedView} reason={reason} />)}
+      {roleIds.length > 0 && <section aria-hidden="true" className={assignmentCardClass}>
+        <h2 className="text-lg font-bold text-ink">Your meeting introductions</h2>
+        <IntroductionCardsSkeleton roleIds={roleIds} candidates={hinted?.assignedRoleIds
+          ?? (invitedMeeting ? Object.keys(invitedMeeting.roles ?? {}) : DEFAULT_ROLE_IDS)} />
+      </section>}
       <div aria-hidden="true" className="mt-6 space-y-3">
         {defaultRoleRows.map((role) => (
           <RoleCard key={role.id} role={role} loading>
@@ -152,11 +207,16 @@ export default function RoleSelectionPage({ invitedMeetingId = null }) {
   const requestedMeetingId = invitedMeetingId ?? (Number(searchParams.get('meeting')) || null)
 
   const refresh = useCallback(() => {
-    return Promise.all(invitedView ? [getInvitedMeetings(), Promise.resolve({bookingMeetingCount:0})] : [getMeetings(), getClubConfigurations()]).then(([fetched, settings]) => {
+    const email = getAccount()?.email
+    const roster = email && !invitedView ? getRosterStatusForEmail(email).catch(() => null) : Promise.resolve(null)
+    const meetingsRequest = invitedView ? getInvitedMeetings() : getMeetings()
+    const settingsRequest = invitedView ? Promise.resolve({ bookingMeetingCount: 0 }) : getClubConfigurations()
+    return Promise.all([meetingsRequest, settingsRequest, roster]).then(([fetched, settings, member]) => {
       if(invitedClubId)fetched=fetched.filter((meeting)=>meeting.clubId===invitedClubId)
       if (invitedView && !fetched.some((meeting)=>meeting.id===requestedMeetingId)) throw new Error('This invitation is unavailable or has been revoked.')
       setMeetings(fetched)
       setConfigurations(settings)
+      setMembership(member)
       setConfigurationError('')
     }).catch((err) => {
       if (invitedView) setMeetings([])
@@ -168,10 +228,8 @@ export default function RoleSelectionPage({ invitedMeetingId = null }) {
   useEffect(() => {
     refresh()
     window.addEventListener('focus', refresh)
-    const email = getAccount()?.email
-    if (email && !invitedView) getRosterStatusForEmail(email).then(setMembership)
     return () => window.removeEventListener('focus', refresh)
-  }, [refresh, invitedView])
+  }, [refresh])
 
   const isActiveMember = !invitedView && membership?.isActive === true
 
@@ -275,8 +333,8 @@ export default function RoleSelectionPage({ invitedMeetingId = null }) {
         {myRoles.map((role) => {
           const entry = activeMeeting.roles[role.id]
           return (
-            <div key={`${activeMeetingId}-${role.id}`} className="mt-6 rounded-3xl border border-primary/30 bg-white p-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
+            <div key={`${activeMeetingId}-${role.id}`} className={assignmentCardClass}>
+              <div className={assignmentHeaderClass}>
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wide text-primary">
                     {entry.status === 'auto'
@@ -298,7 +356,7 @@ export default function RoleSelectionPage({ invitedMeetingId = null }) {
                     onClick={() => setBackOutTarget({ meetingId: activeMeetingId, roleId: role.id })}
                     reason={activeMeeting.finalized ? 'Roles are finalized. Ask the VPE to unlock this meeting.'
                       : !isActiveMember ? 'Renew your membership with the Treasurer to back out.' : ''}
-                    className="flex items-center gap-1.5 rounded-full bg-red-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40"
+                    className={`${backOutButtonClass} bg-red-700 text-white transition hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40`}
                   >
                     <X size={15} />
                     Back out
