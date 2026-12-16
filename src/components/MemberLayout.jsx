@@ -1,6 +1,6 @@
 import { useAuth } from '../lib/AuthContext.jsx'
 import { useInvitation } from '../lib/InvitationContext.jsx'
-import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react'
+import { createContext, useContext, useState } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import {
   Bell,
@@ -17,6 +17,7 @@ import {
   Trophy,
 } from 'lucide-react'
 import Logo from './Logo.jsx'
+import MemberNavigation from './MemberNavigation.jsx'
 import Avatar from './Avatar.jsx'
 import { getAccount, hasExcomRole, getDisplayRole, switchActiveClub } from '../lib/mockAuth.js'
 import { useMemberNotifications } from '../lib/useMemberNotifications.js'
@@ -168,27 +169,6 @@ function MemberLayoutFrame({ children, guestMeeting = null, notificationsFeed })
     : guestMeeting === 'profile' ? '/invitations'
       : guestMeeting ? location.pathname : memberNavSection(location.pathname, location.state?.memberTab)
   const activeTab = navLinks.find(({ to }) => to === currentTab)?.to ?? navLinks[0]?.to
-
-  const navigationRef = useRef(null)
-  const pillRef = useRef(null)
-  useLayoutEffect(() => {
-    const nav = navigationRef.current
-    const pill = pillRef.current
-    const selected = nav.querySelector('[aria-current]')
-    if (!selected) return
-    function placePill() {
-      pill.style.transform = `translate3d(${selected.offsetLeft}px, ${selected.offsetTop}px, 0)`
-      pill.style.width = `${selected.offsetWidth}px`
-      pill.style.height = `${selected.offsetHeight}px`
-      pill.style.visibility = 'visible'
-    }
-
-    placePill()
-    const observer = new ResizeObserver(placePill)
-    observer.observe(nav)
-    observer.observe(selected)
-    return () => observer.disconnect()
-  }, [activeTab])
 
   async function handleLogout() {
     await signOut()
@@ -351,27 +331,7 @@ function MemberLayoutFrame({ children, guestMeeting = null, notificationsFeed })
           </div>
         </div>
 
-        <nav ref={navigationRef} aria-label="Member navigation" className="relative mx-auto flex max-w-6xl flex-wrap items-center gap-1.5 border-t border-accent/20 px-4 py-3 sm:px-6">
-          <span ref={pillRef} aria-hidden="true" className="invisible pointer-events-none absolute top-0 left-0 rounded-full border border-primary-dark bg-primary motion-safe:transition-[transform,width,height] motion-safe:duration-250 motion-safe:ease-out" />
-          {navLinks.map(({ to, label, icon: Icon }) => {
-            const active = activeTab === to
-            return (
-              <Link
-                key={to}
-                to={to}
-                aria-current={active ? (location.pathname === to ? 'page' : 'location') : undefined}
-                className={`relative flex shrink-0 items-center gap-2 rounded-full px-3.5 py-2.5 text-sm font-medium transition ${
-                  active
-                    ? 'text-cream'
-                    : 'text-ink/60 hover:bg-white hover:text-ink'
-                }`}
-              >
-                <Icon size={17} aria-hidden="true" className="shrink-0" />
-                {label}
-              </Link>
-            )
-          })}
-        </nav>
+        <MemberNavigation links={navLinks} activeTab={activeTab} />
       </header>
 
       <main>{children}</main>
