@@ -99,7 +99,7 @@ const excomCategoryRules = {
   renewal_new_member: '+15 for a first-ever renewal (max 3 a month).',
   renewal_existing_member: '+20 for a repeat renewal (max 4 a month).',
   feedback_resolved: '+20 for resolving a Feedback Inbox item within 48h (max 4 a month).',
-  meeting_presided: '+20 for presiding over a meeting as club President.',
+  meeting_presided: '+12 for presiding over a meeting as club President.',
   vpe_meeting_presided: '+10 for presiding over a meeting as VPE, awarded when roles are finalized.',
   excom_attendance: '+10 baseline for attending a meeting as VPM or Treasurer.',
 }

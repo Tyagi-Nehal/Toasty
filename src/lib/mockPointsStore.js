@@ -678,7 +678,7 @@ export async function scorePresidingOfficer(meeting) {
     email,
     meetingId: meeting.id,
     category: isPresident ? 'meeting_presided' : 'vpe_meeting_presided',
-    points: isPresident ? 20 : 10,
+    points: isPresident ? 12 : 10,
     note: `Presided over ${meeting.dateLabel ?? meeting.date}`,
     clubId: meeting.clubId,
   })
