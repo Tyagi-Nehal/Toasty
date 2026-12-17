@@ -153,7 +153,7 @@ function AssignedRoleSkeleton({ roleId, invitedView, reason }) {
       {roleId.startsWith('speaker-') && <div className="mt-4 border-t border-accent/20 pt-4">
         <p className="text-sm font-semibold"><SkeletonText>Speech title</SkeletonText></p>
         <div className="skeleton-shimmer mt-2 h-[38px] rounded-lg" />
-        <div className="skeleton-shimmer mt-3 h-9 w-36 rounded-full" />
+        <div className="skeleton-shimmer mt-3 h-9 w-44 max-w-full rounded-full" />
       </div>}
       {/^(speaker|evaluator)-/.test(roleId) && <MeetingSpeechDetailsSkeleton roleId={roleId} />}
       {/^(speaker|evaluator)-/.test(roleId) && <div className="mt-4 border-t border-accent/20 pt-4">
