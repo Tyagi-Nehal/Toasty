@@ -394,7 +394,7 @@ function ContentBlocksEditor({ section }) {
             />
           </label>
 
-          <div className="mt-5 flex gap-3">
+          <div className="mt-5 flex flex-wrap gap-3">
             <button
               type="button"
               onClick={() => setFormOpen(false)}
@@ -407,7 +407,7 @@ function ContentBlocksEditor({ section }) {
               onClick={handleSave}
               saving={saving} saved={unchanged}
               disabled={!title.trim() || saving}
-              className="flex-1 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-cream shadow-md shadow-primary/20 transition enabled:hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-40"
+              className="rounded-xl bg-primary text-cream shadow-md shadow-primary/20 transition enabled:hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-40"
             >
               Save Block
             </SaveButton>
@@ -1013,7 +1013,7 @@ function MeetingPhotosTab({ log, refreshLog }) {
                 onClick={handleAddCertificate}
                 saving={addingCert && savingCertificateRow === null} saved={certificateSaved}
                 disabled={!certWinner.trim() || addingCert}
-                className="mt-4 flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-cream shadow-md shadow-primary/20 transition enabled:hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-40"
+                className="mt-4 rounded-xl bg-primary text-cream shadow-md shadow-primary/20 transition enabled:hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {editingExisting ? 'Save Certificate' : 'Add Certificate'}
               </SaveButton>
@@ -1309,7 +1309,7 @@ function ExcomProfilesTab({ refreshLog }) {
             type="button"
             onClick={handleSave}
             saving={saving} saved={unchanged}
-            className="mt-5 flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-cream shadow-md shadow-primary/20 transition enabled:hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-40"
+            className="mt-5 rounded-xl bg-primary text-cream shadow-md shadow-primary/20 transition enabled:hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-40"
           >
             Save Profile
           </SaveButton>

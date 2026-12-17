@@ -267,7 +267,7 @@ export default function ManageMentorsPage() {
                 </div>
               </div>
 
-              <div className="mt-5 flex gap-3">
+              <div className="mt-5 flex flex-wrap gap-3">
                 <button
                   type="button"
                   onClick={() => setFormOpen(false)}
@@ -280,7 +280,7 @@ export default function ManageMentorsPage() {
                   onClick={handleSave}
                   saving={saving} saved={unchanged}
                   disabled={!name.trim() || saving}
-                  className="flex-1 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-cream shadow-md shadow-primary/20 transition enabled:hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-40"
+                  className="rounded-xl bg-primary text-cream shadow-md shadow-primary/20 transition enabled:hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   Save Mentor
                 </SaveButton>

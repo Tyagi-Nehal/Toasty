@@ -229,7 +229,7 @@ export default function RegisterExcomPage() {
             <SaveButton saving={saving} saved={!rows.length && (submitted || appointments.length > 0)}
               className="w-full rounded-xl bg-primary px-6 py-3 text-sm font-semibold text-cream shadow-md shadow-primary/20 transition hover:bg-primary-dark"
             >
-              Save ExCom appointments
+              Save appointments
             </SaveButton>
           )}
         </form>

@@ -67,7 +67,7 @@ export default function RoleAgendaDetails({ meeting, roleId }) {
     <form onSubmit={save} className="mt-4 border-t border-accent/20 pt-4" aria-label={`${roleId === 'saa' ? 'SAA' : roleId === 'tmod' ? 'TMOD' : 'Grammarian'} agenda details`}>
       <p className="mb-3 text-xs text-ink/60">{roleId === 'saa' ? 'Set the meeting mode and logistics for the agenda.' : 'Add your role’s details to the agenda.'}</p>
       {!draft ? !error && <LoadingSkeleton compact spacing="mt-2" label="Loading agenda details">
-        <div className="space-y-2"><div className="skeleton-shimmer h-4 w-24 rounded" /><div className="skeleton-shimmer h-9 rounded-lg" /><div className="skeleton-shimmer h-9 w-28 rounded-full" /></div>
+        <div className="space-y-2"><div className="skeleton-shimmer h-4 w-24 rounded" /><div className="skeleton-shimmer h-9 rounded-lg" /><div className="skeleton-shimmer h-9 w-44 max-w-full rounded-full" /></div>
       </LoadingSkeleton> : (
         <>
           {roleId === 'saa' ? <MeetingModeFields prefix={prefix} value={draft} onChange={update} disabled={disabled} overriddenFields={overridden} /> : (
@@ -86,7 +86,7 @@ export default function RoleAgendaDetails({ meeting, roleId }) {
               </label>}
             </div>
           )}
-          <SaveButton disabled={disabled && !saving} saved={unchanged} saving={saving} className="mt-3 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-cream disabled:opacity-40">
+          <SaveButton disabled={disabled && !saving} saved={unchanged} saving={saving} className="mt-3 rounded-full bg-primary text-cream disabled:opacity-40">
             Save agenda details
           </SaveButton>
         </>

@@ -179,7 +179,7 @@ function AssignedRoleSkeleton({ roleId, invitedView, reason }) {
         <div className="skeleton-shimmer h-4 w-48 rounded" />
         <div className="skeleton-shimmer h-10 rounded-lg" />
         {roleId !== 'tmod' && <div className="skeleton-shimmer h-10 rounded-lg" />}
-        <div className="skeleton-shimmer h-9 w-36 rounded-full" />
+        <div className="skeleton-shimmer h-9 w-44 max-w-full rounded-full" />
       </div>}
     </div>
   )

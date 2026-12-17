@@ -105,7 +105,7 @@ function Editor({ kind, selfService, record: initialRecord, path, clubId, member
       </div>
       {form.status === 'completed' && <label className="block text-sm font-semibold">Completion date<input required type="date" max={today()} value={form.completed_on ?? ''} onChange={(e) => patch('completed_on', e.target.value)} className={inputClass} /></label>}
       <label className="block text-sm font-semibold">Notes (visible to the member)<textarea maxLength={2000} rows={3} value={form.notes ?? ''} onChange={(e) => patch('notes', e.target.value)} className={inputClass} /></label>
-      <div className="flex gap-3"><SaveButton saving={saving} saved={saved} className={buttonClass} /><button type="button" onClick={onCancel} className="px-4 text-sm font-semibold">{saved ? 'Close' : 'Cancel'}</button></div>
+      <div className="flex gap-3"><SaveButton saving={saving} saved={saved} className="rounded-xl bg-primary text-white disabled:opacity-40" /><button type="button" onClick={onCancel} className="px-4 text-sm font-semibold">{saved ? 'Close' : 'Cancel'}</button></div>
     </fieldset>
     {isPath && record && <div className="mt-4 border-t border-accent/30 pt-4">
       <button type="button" disabled={saving} onClick={handleDelete} className="rounded-xl border border-red-600 px-4 py-2.5 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-40">Delete path</button>

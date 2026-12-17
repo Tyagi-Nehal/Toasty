@@ -41,7 +41,7 @@ export default function AgendaDefaultsPage() {
               <div className="skeleton-shimmer mt-2 h-[38px] rounded-lg" />
             </div>)}
           </div>
-          <div className="skeleton-shimmer mt-6 h-10 w-44 rounded-full" />
+          <div className="skeleton-shimmer mt-6 h-9 w-44 max-w-full rounded-full" />
         </div>
       </LoadingSkeleton>}
       {durations && <form onSubmit={save} className="mt-6 rounded-3xl border border-accent/30 bg-white p-6">
@@ -53,7 +53,7 @@ export default function AgendaDefaultsPage() {
               className="mt-2 block w-full rounded-lg border border-accent/30 bg-cream px-3 py-2 focus:border-primary focus:outline-none disabled:opacity-60" />
           </label>)}
         </div>
-        <SaveButton saving={saving} saved={saved} className="mt-6 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-cream disabled:opacity-40">Save agenda defaults</SaveButton>
+        <SaveButton saving={saving} saved={saved} className="mt-6 rounded-full bg-primary text-cream disabled:opacity-40">Save agenda defaults</SaveButton>
       </form>}
       {error && <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>}
     </div>

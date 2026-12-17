@@ -35,7 +35,7 @@ export default function MeetingGuestList({ meetingId, guests, onChanged }) {
         <label className="col-span-2 text-sm">Email<input type="email" required value={form.email} onChange={(e)=>setForm({...form,email:e.target.value})} className={input} /></label>
       </fieldset>
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <SaveButton saving={saving} saved={saved} disabled={revoking} className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-cream disabled:opacity-50">Save guest</SaveButton>
+        <SaveButton saving={saving} saved={saved} disabled={revoking} className="rounded-full bg-primary text-cream disabled:opacity-50">Save guest</SaveButton>
         {saved && <button type="button" onClick={() => setForm(emptyGuest)} className="text-sm font-semibold text-primary">Add another guest</button>}
       </div>
     </form>

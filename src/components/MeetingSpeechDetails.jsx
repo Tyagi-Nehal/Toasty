@@ -174,7 +174,7 @@ function SpeakerSpeechDetails({ meeting, roleId, invitedView }) {
           <p id={projectHintId} className="mt-1 text-xs text-ink/70">{projectHint}</p>
         </div>
       </fieldset>
-      <SaveButton saving={saving} saved={saved} className="mt-3 min-h-9 w-44 max-w-full rounded-full bg-primary px-4 py-2 text-sm font-semibold text-cream disabled:opacity-50">Save speech details</SaveButton>
+      <SaveButton saving={saving} saved={saved} className="mt-3 rounded-full bg-primary text-cream disabled:opacity-50">Save speech details</SaveButton>
     </form> : <p className="mt-2 text-sm text-ink/60">Ask the VPE to add your selected pathway before choosing a project.</p>}
     {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
   </section>

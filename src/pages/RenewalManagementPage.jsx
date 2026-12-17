@@ -263,7 +263,7 @@ export default function RenewalManagementPage() {
             onClick={handleSaveChanges}
             saving={savingChanges} saved={!loadingRoster && !rosterLoadError && pendingEmails.length === 0}
             disabled={loadingRoster || rosterLoadError}
-            className="flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-cream shadow-sm shadow-primary/20 transition enabled:hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-40"
+            className="rounded-xl bg-primary text-cream shadow-sm shadow-primary/20 transition enabled:hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-40"
           >
             Save Changes
           </SaveButton>

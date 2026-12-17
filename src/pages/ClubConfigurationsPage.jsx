@@ -89,7 +89,7 @@ export default function ClubConfigurationsPage() {
             </div>
             <div className="skeleton-shimmer mt-3 h-5 w-4/5 rounded" />
             <div className="skeleton-shimmer mt-2 h-4 w-2/3 rounded" />
-            <div className="skeleton-shimmer mt-5 h-10 w-44 rounded-full" />
+            <div className="skeleton-shimmer mt-5 h-9 w-44 max-w-full rounded-full" />
           </div>
         </LoadingSkeleton> : (
           <form onSubmit={save} className="mt-6 rounded-3xl border border-accent/30 bg-white p-6">
@@ -128,7 +128,7 @@ export default function ClubConfigurationsPage() {
             <p className="mt-3 text-sm text-ink/60">Club timezone: {timezone?.replaceAll('_', ' ') || 'Not set'}. Opening networking precedes the regular meeting time; set its duration in Agenda Defaults.</p>
             <p className="mt-2 text-xs text-ink/50">Schedule changes apply to newly created meetings. Existing dates and bookings are kept; use Role Management to reschedule an existing meeting.</p>
             <SaveButton saving={saving} saved={saved} disabled={count === '' || speakers === ''}
-              className="mt-5 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-cream disabled:opacity-40">
+              className="mt-5 rounded-full bg-primary text-cream disabled:opacity-40">
               Save configurations
             </SaveButton>
           </form>
