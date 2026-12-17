@@ -35,3 +35,7 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .skeleton-shimmer { animation: none; }
 }
+
+@keyframes save-confirmation {
+  50% { transform: scale(1.05); }
+}

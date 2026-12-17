@@ -1,3 +1,4 @@
+import SaveButton from '../components/SaveButton.jsx'
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import { useEffect, useState } from 'react'
 import MemberLayout from '../components/MemberLayout.jsx'
@@ -8,20 +9,22 @@ export default function AgendaDefaultsPage() {
   const [durations, setDurations] = useState(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const [message, setMessage] = useState('')
+  const [savedDurations, setSavedDurations] = useState(null)
+  const saved = savedDurations !== null && AGENDA_SEGMENTS.every(({ key }) => durations[key] === savedDurations[key])
   useEffect(() => {
     let active = true
-    getClubConfigurations().then((settings) => { if (active) setDurations(settings.agendaDurations) })
+    getClubConfigurations().then((settings) => { if (active) { setDurations(settings.agendaDurations); setSavedDurations(settings.agendaDurations) } })
       .catch((err) => { if (active) setError(err.message) })
     return () => { active = false }
   }, [])
   async function save(event) {
     event.preventDefault()
+    if (saved || saving) return
     if (!isAgendaDurations(durations)) { setError('Choose whole minutes between 1 and 180 for every segment.'); return }
-    setSaving(true); setError(''); setMessage('')
+    setSaving(true); setError('')
     try {
       await saveAgendaDefaults(durations)
-      setMessage('Agenda defaults saved.')
+      setSavedDurations(durations)
     } catch (err) { setError(err.message) }
     finally { setSaving(false) }
   }
@@ -46,14 +49,13 @@ export default function AgendaDefaultsPage() {
           {AGENDA_SEGMENTS.map(({ key, label }) => <label key={key} htmlFor={`duration-${key}`} className="text-sm font-medium text-ink">
             {label} <span className="text-ink/50">(minutes)</span>
             <input id={`duration-${key}`} type="number" min="1" max="180" step="1" required disabled={saving} value={durations[key]}
-              onChange={(event) => { setDurations({ ...durations, [key]: event.target.value === '' ? '' : Number(event.target.value) }); setMessage('') }}
+              onChange={(event) => { setDurations({ ...durations, [key]: event.target.value === '' ? '' : Number(event.target.value) }) }}
               className="mt-2 block w-full rounded-lg border border-accent/30 bg-cream px-3 py-2 focus:border-primary focus:outline-none disabled:opacity-60" />
           </label>)}
         </div>
-        <button type="submit" disabled={saving} className="mt-6 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-cream disabled:opacity-40">{saving ? 'Saving…' : 'Save agenda defaults'}</button>
+        <SaveButton saving={saving} saved={saved} className="mt-6 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-cream disabled:opacity-40">Save agenda defaults</SaveButton>
       </form>}
       {error && <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>}
-      {message && <p role="status" className="mt-4 text-sm text-primary">{message}</p>}
     </div>
   </MemberLayout>
 }

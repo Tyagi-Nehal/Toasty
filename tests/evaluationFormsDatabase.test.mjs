@@ -8,11 +8,13 @@ test('only a current speaker can attach a PDF and only that speaker and the pair
   try {
     await db.exec(`
       create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+      alter table storage.objects add column version text, add column owner_id text default (auth.uid()::text);
       create unique index on storage.objects(bucket_id, name);
       grant select on storage.objects to anon;
     `)
     await db.exec(await readFile(new URL('../supabase/migrations/20261216211756_meeting_evaluation_forms.sql', import.meta.url), 'utf8'))
     await db.exec(await readFile(new URL('../supabase/migrations/20261217100546_completed_evaluation_forms.sql', import.meta.url), 'utf8'))
+    await db.exec(await readFile(new URL('../supabase/migrations/20261217101533_completed_evaluation_notifications.sql', import.meta.url), 'utf8'))
     const { rows: [bucket] } = await db.query("select public, file_size_limit, allowed_mime_types from storage.buckets where id = 'evaluation-forms'")
     assert.deepEqual(bucket, { public: false, file_size_limit: 6291456, allowed_mime_types: ['application/pdf'] })
 
@@ -69,6 +71,7 @@ test('only a current speaker can attach a PDF and only that speaker and the pair
     const completed = `completed/${meetingId}/speaker-1/${assignmentId}/${ids.speaker}/${ids.paired}.pdf`
     const roleForm = async (role) => (await db.query('select * from get_completed_evaluation_form($1, $2)', [meetingId, role])).rows
     const pathwayForms = async () => (await db.query('select * from get_my_pathway_evaluation_forms($1)', [enrollmentId])).rows
+    const notices = async () => (await db.query("select meeting_id, message from agenda_notifications where kind = 'evaluation_submitted' order by id")).rows
 
     await signIn('speaker')
     await attach(path(1, 'speaker'))
@@ -110,10 +113,12 @@ test('only a current speaker can attach a PDF and only that speaker and the pair
     await db.query(`insert into storage.objects(bucket_id, name) values ('evaluation-forms', $1)
       on conflict(bucket_id, name) do update set name = excluded.name`, [completed])
     await assert.rejects(attach(completed.replace(ids.speaker, ids['other-speaker'])), /row-level security/)
+    assert.deepEqual(await notices(), [])
     assert.deepEqual(await pathwayForms(), [])
     await signIn('other-evaluator')
     assert.deepEqual(await roleForm('evaluator-1'), [])
     assert.ok(!(await visible()).includes(completed))
+    assert.deepEqual(await notices(), [])
     await signIn('speaker')
     assert.deepEqual(await roleForm('speaker-1'), [{ object_path: completed, uploaded: true }])
     assert.ok((await visible()).includes(completed))
@@ -121,6 +126,14 @@ test('only a current speaker can attach a PDF and only that speaker and the pair
     assert.equal(evaluation.object_path, completed)
     assert.equal(evaluation.level, 2)
     assert.equal(Number(evaluation.project_number), 4.2)
+    assert.deepEqual(await notices(), [{ meeting_id: meetingId, message: 'Your evaluator submitted your completed evaluation for Meeting 1.' }])
+    await signIn('paired')
+    await db.query("update storage.objects set version = 'replacement' where name = $1", [completed])
+    await signIn('speaker')
+    assert.deepEqual((await notices()).map(({ message }) => message), [
+      'Your evaluator submitted your completed evaluation for Meeting 1.',
+      'Your evaluator replaced your completed evaluation for Meeting 1.',
+    ])
 
     await db.exec('reset role')
     await db.query("update meeting_role_assignments set taken_by_email = $1 where meeting_id = $2 and role_id = 'speaker-1'", [email('replacement'), meetingId])

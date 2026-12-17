@@ -1,3 +1,4 @@
+import SaveButton from './SaveButton.jsx'
 import LoadingSkeleton from './LoadingSkeleton.jsx'
 import { useEffect, useState } from 'react'
 import MeetingModeFields from './MeetingModeFields.jsx'
@@ -11,7 +12,6 @@ export default function RoleAgendaDetails({ meeting, roleId }) {
   const [saved, setSaved] = useState(null)
   const [edits, setEdits] = useState({})
   const [saving, setSaving] = useState(false)
-  const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const supported = ['saa', 'tmod', 'grammarian'].includes(roleId)
   useEffect(() => {
@@ -27,6 +27,7 @@ export default function RoleAgendaDetails({ meeting, roleId }) {
   })
   if (!supported) return null
 
+  const unchanged = Boolean(saved?.meetingId) && Object.entries(edits).every(([field, value]) => value === saved[field])
   const draft = saved && { ...saved, ...edits }
   const overridden = saved?.vpeOverriddenFields ?? []
   const overrideLabel = (field) => overridden.includes(field) && (
@@ -35,11 +36,11 @@ export default function RoleAgendaDetails({ meeting, roleId }) {
 
   function update(field, value) {
     setEdits((previous) => ({ ...previous, [field]: value }))
-    setMessage('')
     setError('')
   }
   async function save(event) {
     event.preventDefault()
+    if (unchanged || saving) return
     setSaving(true)
     setError('')
     try {
@@ -53,7 +54,6 @@ export default function RoleAgendaDetails({ meeting, roleId }) {
       await saveRoleAgendaDetails(meeting.id, roleId, next)
       setSaved(await getAgenda(meeting.id) ?? next)
       setEdits({})
-      setMessage('Saved to the agenda. The VPE can override these details.')
     } catch (err) {
       setError(err.message || 'Could not save agenda details.')
     } finally {
@@ -86,12 +86,11 @@ export default function RoleAgendaDetails({ meeting, roleId }) {
               </label>}
             </div>
           )}
-          <button disabled={disabled} type="submit" className="mt-3 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-cream disabled:opacity-40">
-            {saving ? 'Saving…' : 'Save agenda details'}
-          </button>
+          <SaveButton disabled={disabled && !saving} saved={unchanged} saving={saving} className="mt-3 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-cream disabled:opacity-40">
+            Save agenda details
+          </SaveButton>
         </>
       )}
-      {message && <p role="status" className="mt-2 text-xs text-primary">{message}</p>}
       {error && <p role="alert" className="mt-2 text-xs text-red-700">{error}</p>}
     </form>
   )

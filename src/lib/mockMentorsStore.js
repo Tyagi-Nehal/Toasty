@@ -44,19 +44,20 @@ export async function getMentors(clubId) {
 
 export async function addMentor({ name, achievements, clubName, experience, photoFile, clubId }) {
   const photoUrl = photoFile ? await uploadClubPhoto(photoFile, 'mentors', clubId) : null
-  const { error } = await supabase.from('club_mentors').insert({
+  const { data, error } = await supabase.from('club_mentors').insert({
     club_id: clubId,
     name,
     achievements: achievements || null,
     club_name: clubName || null,
     experience: experience || null,
     photo_url: photoUrl,
-  })
+  }).select('*').single()
   if (error) {
     console.error('[mockMentorsStore] addMentor failed:', error.message)
     throw new Error('Could not add this mentor — try again in a moment.')
   }
   logAction(`VPPR added ${name} as a mentor`)
+  return toMentor(data)
 }
 
 export async function updateMentor(
@@ -79,13 +80,14 @@ export async function updateMentor(
     })
     .eq('id', id)
     .eq('club_id', clubId)
-    .select('id')
-  if (error || !data?.length) {
+    .select('*').maybeSingle()
+  if (error || !data) {
     console.error('[mockMentorsStore] updateMentor failed:', error?.message ?? 'No mentor updated')
     throw new Error('Could not save this mentor — try again in a moment.')
   }
   if (photoFile && existingPhotoUrl) await deleteClubPhoto(existingPhotoUrl)
   logAction(`VPPR updated mentor ${name}`)
+  return toMentor(data)
 }
 
 export async function removeMentor(id, name, photoUrl) {

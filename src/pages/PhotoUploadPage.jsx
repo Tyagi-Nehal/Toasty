@@ -1,9 +1,9 @@
+import SaveButton from '../components/SaveButton.jsx'
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import { useEffect, useState } from 'react'
 import {
   Award,
   CalendarDays,
-  CheckCircle2,
   History,
   Image as ImageIcon,
   ImagePlus,
@@ -172,6 +172,9 @@ function ContentBlocksEditor({ section }) {
   const [savingPhotos, setSavingPhotos] = useState(false)
   const [saving, setSaving] = useState(false)
 
+  const savedBlock = blocks.find((block) => block.id === editingId)
+  const unchanged = Boolean(savedBlock) && title === savedBlock.title && content === (savedBlock.content ?? '')
+
   function refresh() {
     getContentBlocks(section, getAccount()?.clubId).then(setBlocks)
   }
@@ -241,21 +244,19 @@ function ContentBlocksEditor({ section }) {
   }
 
   async function handleSave() {
-    if (!title.trim()) return
+    if (!title.trim() || unchanged || saving) return
     setSaving(true)
     try {
-      if (editingId) {
-        await updateContentBlockText(editingId, section, { title: title.trim(), content: content.trim() })
-      } else {
-        await addContentBlock(section, {
+      const block = editingId
+        ? await updateContentBlockText(editingId, section, { title: title.trim(), content: content.trim() })
+        : await addContentBlock(section, {
           title: title.trim(),
           content: content.trim(),
-          files: stagedFiles.map((s) => s.file),
+          files: stagedFiles.map((item) => item.file),
           clubId: getAccount()?.clubId,
         })
-      }
-      setFormOpen(false)
-      refresh()
+      setBlocks((current) => editingId ? current.map((item) => item.id === editingId ? block : item) : [...current, block])
+      startEdit(block)
     } catch (err) {
       window.alert(err.message)
     } finally {
@@ -399,16 +400,17 @@ function ContentBlocksEditor({ section }) {
               onClick={() => setFormOpen(false)}
               className="flex-1 rounded-xl border border-accent/40 px-4 py-2.5 text-sm font-semibold text-ink/70 transition hover:bg-cream"
             >
-              Cancel
+              {unchanged ? 'Close' : 'Cancel'}
             </button>
-            <button
+            <SaveButton
               type="button"
               onClick={handleSave}
+              saving={saving} saved={unchanged}
               disabled={!title.trim() || saving}
               className="flex-1 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-cream shadow-md shadow-primary/20 transition enabled:hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-40"
             >
-              {saving ? 'Saving…' : 'Save Block'}
-            </button>
+              Save Block
+            </SaveButton>
           </div>
         </div>
       )}
@@ -463,6 +465,7 @@ function MeetingPhotosTab({ log, refreshLog }) {
   const [certPreview, setCertPreview] = useState(null)
   const [additionalWinners, setAdditionalWinners] = useState([])
   const [addingCert, setAddingCert] = useState(false)
+  const [savingCertificateRow, setSavingCertificateRow] = useState(null)
   const [lightboxUrl, setLightboxUrl] = useState(null)
   const [addingMeeting, setAddingMeeting] = useState(false)
   const [addingPoster, setAddingPoster] = useState(false)
@@ -648,41 +651,56 @@ function MeetingPhotosTab({ log, refreshLog }) {
   }
 
   async function saveAdditionalWinner(row) {
-    if (!row.name.trim() || addingCert) return
+    if (!row.name.trim() || addingCert || certificateUnchanged(row.certificateId, row.name, row.file)) return
     setAddingCert(true)
+    setSavingCertificateRow(row.id)
     try {
-      setUploaded(await addMeetingCertificate(activeMeeting, {
+      const next = await addMeetingCertificate(activeMeeting, {
+        certificateId: row.certificateId,
         category: certCategory,
         winnerName: row.name.trim(),
         certificateFile: row.file,
-      }))
-      setAdditionalWinners((rows) => rows.filter((entry) => entry.id !== row.id))
+      })
+      const certificate = row.certificateId
+        ? next.certificates.find((item) => item.id === row.certificateId)
+        : next.certificates.at(-1)
+      setUploaded(next)
+      updateAdditionalWinner(row.id, { certificateId: certificate.id, name: certificate.winnerName, file: null, preview: certificate.certificateSrc })
       refreshLog()
     } catch (err) {
       window.alert(err.message)
     } finally {
       setAddingCert(false)
+      setSavingCertificateRow(null)
     }
   }
 
   const editingExisting = editingCertId !== null
 
+  function certificateUnchanged(id, winner, file) {
+    const certificate = uploaded?.certificates?.find((item) => item.id === id)
+    return Boolean(certificate) && !file && winner === certificate.winnerName && certCategory === certificate.category
+  }
+
+  const certificateSaved = certificateUnchanged(editingCertId, certWinner, certFile)
   async function handleAddCertificate() {
-    if (!certWinner.trim()) return
+    if (!certWinner.trim() || addingCert || certificateSaved) return
     setAddingCert(true)
     try {
-      setUploaded(
-        await addMeetingCertificate(activeMeeting, {
-          certificateId: editingCertId,
-          category: certCategory,
-          winnerName: certWinner.trim(),
-          certificateFile: certFile,
-        }),
-      )
-      setEditingCertId(null)
-      setCertWinner('')
+      const next = await addMeetingCertificate(activeMeeting, {
+        certificateId: editingCertId,
+        category: certCategory,
+        winnerName: certWinner.trim(),
+        certificateFile: certFile,
+      })
+      const certificate = editingCertId
+        ? next.certificates.find((item) => item.id === editingCertId)
+        : next.certificates.at(-1)
+      setUploaded(next)
+      setEditingCertId(certificate.id)
+      setCertWinner(certificate.winnerName)
       setCertFile(null)
-      setCertPreview(null)
+      setCertPreview(certificate.certificateSrc)
       refreshLog()
     } catch (err) {
       window.alert(err.message)
@@ -920,7 +938,7 @@ function MeetingPhotosTab({ log, refreshLog }) {
                 <p className="mb-3 text-xs font-medium text-primary">
                   Editing "{certCategory}" — change the name and/or photo, then save.
                   <button type="button" disabled={addingCert} onClick={resetCertForm} className="ml-3 underline">
-                    Cancel edit
+                    {certificateSaved ? 'Add new certificate' : 'Cancel edit'}
                   </button>
                 </p>
               )}
@@ -951,7 +969,7 @@ function MeetingPhotosTab({ log, refreshLog }) {
                   </button>
                   </div>
                   <p className="mt-1 text-xs text-ink/60" aria-live="polite">
-                    {certCategory}: {(uploaded?.certificates?.filter((cert) => cert.category === certCategory).length ?? 0) + (editingExisting ? 0 : 1) + additionalWinners.length} winners (including unsaved entries)
+                    {certCategory}: {(uploaded?.certificates?.filter((cert) => cert.category === certCategory).length ?? 0) + (editingExisting ? 0 : 1) + additionalWinners.filter((row) => !row.certificateId).length} winners (including unsaved entries)
                   </p>
                 </div>
                 <div>
@@ -990,20 +1008,20 @@ function MeetingPhotosTab({ log, refreshLog }) {
                 )}
               </div>
 
-              <button
+              <SaveButton
                 type="button"
                 onClick={handleAddCertificate}
+                saving={addingCert && savingCertificateRow === null} saved={certificateSaved}
                 disabled={!certWinner.trim() || addingCert}
                 className="mt-4 flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-cream shadow-md shadow-primary/20 transition enabled:hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-40"
               >
-                <Plus size={15} />
-                {addingCert ? 'Saving…' : editingExisting ? 'Update Certificate' : 'Add Certificate'}
-              </button>
+                {editingExisting ? 'Save Certificate' : 'Add Certificate'}
+              </SaveButton>
               {additionalWinners.map((row, index) => (
                 <div key={row.id} className="mt-4 space-y-3 rounded-xl border border-accent/40 p-4">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-sm font-semibold text-ink">{certCategory} — additional winner {index + 1}</p>
-                    <button type="button" disabled={addingCert} onClick={() => setAdditionalWinners((rows) => rows.filter((entry) => entry.id !== row.id))} className="text-xs text-ink/60 underline">Remove</button>
+                    <button type="button" disabled={addingCert} onClick={() => setAdditionalWinners((rows) => rows.filter((entry) => entry.id !== row.id))} className="text-xs text-ink/60 underline">{row.certificateId ? 'Close' : 'Remove'}</button>
                   </div>
                   <label className="block text-xs font-medium text-ink/60">
                     Winner's name
@@ -1018,7 +1036,9 @@ function MeetingPhotosTab({ log, refreshLog }) {
                     }} className="mt-1 block w-full text-sm" />
                   </label>
                   {row.preview && <img src={row.preview} alt="Certificate preview" className="h-16 w-full rounded-lg object-cover" />}
-                  <button type="button" disabled={addingCert || !row.name.trim()} onClick={() => saveAdditionalWinner(row)} className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-cream disabled:opacity-40">Save Certificate</button>
+                  <SaveButton type="button" saving={savingCertificateRow === row.id} saved={certificateUnchanged(row.certificateId, row.name, row.file)}
+                    disabled={addingCert || !row.name.trim()} onClick={() => saveAdditionalWinner(row)}
+                    className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-cream disabled:opacity-40">Save Certificate</SaveButton>
                 </div>
               ))}
             </div>
@@ -1075,6 +1095,13 @@ function ExcomProfilesTab({ refreshLog }) {
 
   const selected = currentExcom.find((m) => m.id === selectedId)
   const selectedProfile = profiles[selectedId]
+  const photoPosition = `${posX}% ${posY}%`
+  const unchanged = Boolean(selectedProfile) && !photoFile
+    && nameDraft === (selectedProfile.displayName || selected?.name || '')
+    && bioDraft === (selectedProfile.bio ?? '') && phone === (selectedProfile.phone ?? '')
+    && email === (selectedProfile.email ?? '') && photoPosition === (selectedProfile.photoPosition || '50% 50%')
+    && zoom === (selectedProfile.photoZoom ?? 100)
+  const [saveError, setSaveError] = useState('')
 
   useEffect(() => {
     setNameDraft(selectedProfile?.displayName || selected?.name || '')
@@ -1107,30 +1134,30 @@ function ExcomProfilesTab({ refreshLog }) {
   }
 
   async function handleSave() {
+    if (!selected || saving || unchanged) return
     setSaving(true)
-    let photoUrl = selectedProfile?.photoUrl ?? null
-    if (photoFile) {
-      photoUrl = await uploadClubPhoto(photoFile, 'excom-profiles', getAccount()?.clubId)
+    setSaveError('')
+    try {
+      const photoUrl = photoFile
+        ? await uploadClubPhoto(photoFile, 'excom-profiles', getAccount()?.clubId)
+        : selectedProfile?.photoUrl ?? null
+      const trimmedName = nameDraft.trim() || selected.name
+      const profile = {
+        photoUrl, photoPosition, photoZoom: zoom,
+        displayName: trimmedName === selected.name ? null : trimmedName,
+        bio: bioDraft, phone, email,
+      }
+      await upsertExcomProfile(selected.id, selected.name, { ...profile, clubId: getAccount()?.clubId })
+      setProfiles((current) => ({ ...current, [selected.id]: profile }))
+      setNameDraft(trimmedName)
+      setPhotoFile(null)
+      setPhotoPreview(null)
+      refreshLog()
+    } catch (failure) {
+      setSaveError(failure.message)
+    } finally {
+      setSaving(false)
     }
-    // Only save a display-name override when it actually differs from
-    // the roster's own name — typing it back to match just clears the
-    // override instead of storing a redundant duplicate.
-    const trimmedName = nameDraft.trim()
-    await upsertExcomProfile(selected.id, selected.name, {
-      photoUrl,
-      photoPosition: `${posX}% ${posY}%`,
-      photoZoom: zoom,
-      displayName: trimmedName && trimmedName !== selected.name ? trimmedName : null,
-      bio: bioDraft,
-      phone,
-      email,
-      clubId: getAccount()?.clubId,
-    })
-    setSaving(false)
-    setPhotoFile(null)
-    setPhotoPreview(null)
-    refresh()
-    refreshLog()
   }
 
   const displayPhoto = photoPreview ?? selectedProfile?.photoUrl
@@ -1278,15 +1305,15 @@ function ExcomProfilesTab({ refreshLog }) {
             </div>
           </div>
 
-          <button
+          <SaveButton
             type="button"
             onClick={handleSave}
-            disabled={saving}
+            saving={saving} saved={unchanged}
             className="mt-5 flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-cream shadow-md shadow-primary/20 transition enabled:hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-40"
           >
-            <CheckCircle2 size={16} />
-            {saving ? 'Saving…' : 'Save Profile'}
-          </button>
+            Save Profile
+          </SaveButton>
+          {saveError && <p role="alert" className="mt-2 text-sm text-red-700">{saveError}</p>}
         </div>
       )}
     </div>

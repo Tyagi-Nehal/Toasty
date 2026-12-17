@@ -1,5 +1,6 @@
+import SaveButton from '../components/SaveButton.jsx'
 import { useEffect, useState } from 'react'
-import { Wallet, History, CalendarClock, Save } from 'lucide-react'
+import { Wallet, History, CalendarClock } from 'lucide-react'
 import MemberLayout from '../components/MemberLayout.jsx'
 import Avatar from '../components/Avatar.jsx'
 import {
@@ -77,6 +78,7 @@ export default function RenewalManagementPage() {
   const [log, setLog] = useState(() => getRosterRenewalLog())
   const [filter, setFilter] = useState('All')
   const [savingChanges, setSavingChanges] = useState(false)
+  const [saveError, setSaveError] = useState('')
 
   // Edits are staged here (keyed by member email) instead of writing to
   // the database on every dropdown change — nothing is saved until "Save
@@ -121,10 +123,16 @@ export default function RenewalManagementPage() {
   }
 
   function updateDraft(member, patch) {
-    setDrafts((prev) => ({
-      ...prev,
-      [member.email]: { ...getEffective(member), ...patch },
-    }))
+    setDrafts((prev) => {
+      const draft = { ...(prev[member.email] ?? member), ...patch }
+      const next = { ...prev }
+      if (['paymentStatus', 'membershipStart', 'membershipEnd', 'cycleLabel'].every((key) => draft[key] === member[key])) {
+        delete next[member.email]
+      } else {
+        next[member.email] = draft
+      }
+      return next
+    })
   }
 
   // Picking a From/To term range sets that member's active window to span
@@ -171,9 +179,10 @@ export default function RenewalManagementPage() {
   const pendingEmails = Object.keys(drafts)
 
   async function handleSaveChanges() {
-    if (pendingEmails.length === 0) return
+    if (!pendingEmails.length || savingChanges) return
     setSavingChanges(true)
-    await Promise.all(
+    setSaveError('')
+    const results = await Promise.allSettled(
       pendingEmails.map((email) => {
         const draft = drafts[email]
         return updateRosterRenewal(email, draft.name, {
@@ -184,9 +193,17 @@ export default function RenewalManagementPage() {
         })
       }),
     )
-    setSavingChanges(false)
-    setDrafts({})
-    refresh()
+    const failed = pendingEmails.filter((_, index) => results[index].status === 'rejected')
+    try {
+      await refresh()
+    } catch {
+      setRosterLoadError(true)
+    } finally {
+      setDrafts((current) => Object.fromEntries(Object.entries(current).filter(([email, draft]) =>
+        failed.includes(email) || drafts[email] !== draft)))
+      if (failed.length) setSaveError('Some renewals could not be saved. Review the remaining changes and try again.')
+      setSavingChanges(false)
+    }
   }
 
   // Most urgent first: never renewed at all, then soonest-to-expire —
@@ -241,16 +258,17 @@ export default function RenewalManagementPage() {
               ? `${pendingEmails.length} member${pendingEmails.length > 1 ? 's' : ''} with unsaved changes`
               : 'No unsaved changes'}
           </span>
-          <button
+          <SaveButton
             type="button"
             onClick={handleSaveChanges}
-            disabled={pendingEmails.length === 0 || savingChanges}
+            saving={savingChanges} saved={!loadingRoster && !rosterLoadError && pendingEmails.length === 0}
+            disabled={loadingRoster || rosterLoadError}
             className="flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-cream shadow-sm shadow-primary/20 transition enabled:hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-40"
           >
-            <Save size={15} />
-            {savingChanges ? 'Saving…' : 'Save Changes'}
-          </button>
+            Save Changes
+          </SaveButton>
         </div>
+        {saveError && <p role="alert" className="mt-2 text-sm text-red-700">{saveError}</p>}
 
         <div className="mt-4 overflow-hidden rounded-2xl border border-accent/30 bg-white">
           <div className="overflow-x-auto">

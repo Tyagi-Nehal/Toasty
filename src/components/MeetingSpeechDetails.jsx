@@ -1,3 +1,4 @@
+import SaveButton from './SaveButton.jsx'
 import SkeletonText from './SkeletonText.jsx'
 import LoadingSkeleton from './LoadingSkeleton.jsx'
 import { useEffect, useId, useState } from 'react'
@@ -113,7 +114,9 @@ function SpeakerSpeechDetails({ meeting, roleId, invitedView }) {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const [message, setMessage] = useState('')
+  const [savedForm, setSavedForm] = useState(null)
+  const saved = savedForm !== null && form.enrollmentId === savedForm.enrollmentId
+    && Number(form.level) === Number(savedForm.level) && Number(form.projectNumber) === Number(savedForm.projectNumber)
   useEffect(() => {
     let active = true
     const account = getAccount()
@@ -125,16 +128,20 @@ function SpeakerSpeechDetails({ meeting, roleId, invitedView }) {
         if (!active) return
         const detail = speeches.find((entry) => entry.role_id === roleId) ?? null
         setPaths(enrollments)
-        setForm({ enrollmentId: (invitedView ? detail?.path_name : detail?.enrollment_id) ?? enrollments[0]?.id ?? '', level: detail?.level ?? enrollments[0]?.current_level ?? 1, projectNumber: detail?.project_number ?? 1 })
+        const current = { enrollmentId: (invitedView ? detail?.path_name : detail?.enrollment_id) ?? enrollments[0]?.id ?? '', level: detail?.level ?? enrollments[0]?.current_level ?? 1, projectNumber: detail?.project_number ?? 1 }
+        setForm(current)
+        setSavedForm(detail ? current : null)
       }).catch((err) => { if (active) setError(err.message) }).finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [meeting.id, roleId, invitedView])
   async function save(event) {
-    event.preventDefault(); setSaving(true); setError(''); setMessage('')
+    event.preventDefault()
+    if (saved || saving) return
+    setSaving(true); setError('')
     try {
       await (invitedView ? saveGuestMeetingSpeech : saveMeetingSpeech)(meeting.id, roleId, form)
       window.dispatchEvent(new Event('toasty-speech-details-saved'))
-      setMessage('Speech details saved. Your evaluator can now see them.')
+      setSavedForm(form)
     } catch (err) {
       setError(err.message)
     } finally {
@@ -156,9 +163,8 @@ function SpeakerSpeechDetails({ meeting, roleId, invitedView }) {
           <p id={projectHintId} className="mt-1 text-xs text-ink/70">{projectHint}</p>
         </div>
       </fieldset>
-      <button disabled={saving} className="mt-3 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-cream disabled:opacity-50">{saving ? 'Saving…' : 'Save speech details'}</button>
+      <SaveButton saving={saving} saved={saved} className="mt-3 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-cream disabled:opacity-50">Save speech details</SaveButton>
     </form> : <p className="mt-2 text-sm text-ink/60">Ask the VPE to add your selected pathway before choosing a project.</p>}
     {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
-    {message && <p role="status" className="mt-3 text-sm text-primary">{message}</p>}
   </section>
 }

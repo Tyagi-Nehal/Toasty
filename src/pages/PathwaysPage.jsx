@@ -1,3 +1,4 @@
+import SaveButton from '../components/SaveButton.jsx'
 import { CompletedEvaluationDownload } from '../components/CompletedEvaluationForm.jsx'
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import { useEffect, useRef, useState } from 'react'
@@ -13,13 +14,18 @@ const dateLabel = (date) => date ? new Date(`${date}T12:00:00`).toLocaleDateStri
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
 const completedPathMessage = 'To mark this path as completed, select Level 5. Otherwise, keep it In progress.'
 
-function Editor({ kind, record, path, clubId, memberId, memberName, meetings, onSaved, onDeleted, onCancel }) {
+function Editor({ kind, record: initialRecord, path, clubId, memberId, memberName, meetings, onSaved, onDeleted, onCancel }) {
   const isPath = kind === 'path'
+  const [record, setRecord] = useState(initialRecord)
   const [form, setForm] = useState(() => record ? { ...record } : isPath
     ? { path_name: '', current_level: 1, status: 'in_progress', started_on: '', completed_on: '', notes: '' }
     : { title: '', project_name: '', level: path.current_level, kind: 'speech', status: 'planned', completed_on: '', meeting_id: '', notes: '' })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const saved = Boolean(record) && (isPath
+    ? ['path_name', 'current_level', 'status', 'started_on', 'completed_on', 'notes']
+    : ['title', 'project_name', 'level', 'kind', 'status', 'completed_on', 'meeting_id', 'notes']
+  ).every((field) => String(record[field] ?? '') === String(form[field] ?? ''))
   const pending = useRef(false)
   // Reuse the same UUID after an uncertain response instead of creating duplicate records.
   const newId = useRef(crypto.randomUUID())
@@ -37,7 +43,7 @@ function Editor({ kind, record, path, clubId, memberId, memberName, meetings, on
   }
   async function submit(event) {
     event.preventDefault()
-    if (pending.current) return
+    if (pending.current || saved) return
     if (isPath && form.status === 'completed' && Number(form.current_level) !== 5) {
       setError(completedPathMessage)
       return
@@ -51,8 +57,10 @@ function Editor({ kind, record, path, clubId, memberId, memberName, meetings, on
     }
     if (!record) Object.assign(values, { id: newId.current, club_id: clubId, member_id: Number(memberId), ...(!isPath ? { enrollment_id: path.id } : {}) })
     try {
-      const saved = await (isPath ? savePathway : savePathwayEntry)(values, record)
-      onSaved(saved, isPath)
+      const result = await (isPath ? savePathway : savePathwayEntry)(values, record)
+      setRecord(result)
+      setForm(result)
+      onSaved(result, isPath)
     } catch (failure) {
       if (failure.code === '23514') {
         setError(isPath && failure.message?.includes('"pathway_enrollments_check1"')
@@ -86,7 +94,7 @@ function Editor({ kind, record, path, clubId, memberId, memberName, meetings, on
       </div>
       {form.status === 'completed' && <label className="block text-sm font-semibold">Completion date<input required type="date" max={today()} value={form.completed_on ?? ''} onChange={(e) => patch('completed_on', e.target.value)} className={inputClass} /></label>}
       <label className="block text-sm font-semibold">Notes (visible to the member)<textarea maxLength={2000} rows={3} value={form.notes} onChange={(e) => patch('notes', e.target.value)} className={inputClass} /></label>
-      <div className="flex gap-3"><button className={buttonClass}>{saving ? 'Saving…' : 'Save'}</button><button type="button" onClick={onCancel} className="px-4 text-sm font-semibold">Cancel</button></div>
+      <div className="flex gap-3"><SaveButton saving={saving} saved={saved} className={buttonClass} /><button type="button" onClick={onCancel} className="px-4 text-sm font-semibold">{saved ? 'Close' : 'Cancel'}</button></div>
     </fieldset>
     {isPath && record && <div className="mt-4 border-t border-accent/30 pt-4">
       <button type="button" disabled={saving} onClick={handleDelete} className="rounded-xl border border-red-600 px-4 py-2.5 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-40">Delete path</button>
@@ -146,7 +154,6 @@ export default function PathwaysPage({ manage = false }) {
     return () => { stopped = true }
   }, [pathId, revision, canEdit])
   function saved(row, isPath) {
-    setEditor(null)
     if (isPath) setPathId(row.id)
     setRevision((value) => value + 1)
   }

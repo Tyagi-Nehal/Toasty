@@ -1,8 +1,11 @@
 import { supabase } from './supabaseClient.js'
 export async function getMyIntroduction(){
+ return (await getMyIntroductionRecord()) ?? ''
+}
+export async function getMyIntroductionRecord(){
  const {data,error}=await supabase.rpc('get_my_introduction')
  if(error)throw error
- return data??''
+ return data ?? null
 }
 export async function saveMyIntroduction(introduction){
  const {error}=await supabase.rpc('save_my_introduction',{p_introduction:introduction})

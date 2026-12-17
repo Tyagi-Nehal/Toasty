@@ -1,3 +1,4 @@
+import SaveButton from '../components/SaveButton.jsx'
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { GraduationCap, ImagePlus, Pencil, Plus, Trash2 } from 'lucide-react'
@@ -43,6 +44,11 @@ export default function ManageMentorsPage() {
   const [photoPreview, setPhotoPreview] = useState(null)
   const [saving, setSaving] = useState(false)
   const editor = useRef(null)
+  const savedMentor = mentors.find((mentor) => mentor.id === editingId)
+  const displayName = title ? `${title} ${name.trim()}` : name.trim()
+  const unchanged = Boolean(savedMentor) && !photoFile && displayName === savedMentor.name
+    && achievements === (savedMentor.achievements ?? '') && clubName === (savedMentor.clubName ?? '')
+    && experience === (savedMentor.experience ?? '')
 
   useEffect(() => {
     if (formOpen) editor.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -92,24 +98,22 @@ export default function ManageMentorsPage() {
   }
 
   async function handleSave() {
-    if (!name.trim()) return
+    if (!name.trim() || unchanged || saving) return
     setSaving(true)
     try {
       const payload = {
-        name: title ? `${title} ${name.trim()}` : name.trim(),
+        name: displayName,
         achievements: achievements.trim(),
         clubName: clubName.trim(),
         experience: experience.trim(),
         photoFile,
         clubId: getAccount()?.clubId,
       }
-      if (editingId) {
-        await updateMentor(editingId, { ...payload, existingPhotoUrl })
-      } else {
-        await addMentor(payload)
-      }
-      setFormOpen(false)
-      refresh()
+      const mentor = editingId
+        ? await updateMentor(editingId, { ...payload, existingPhotoUrl })
+        : await addMentor(payload)
+      setMentors((current) => editingId ? current.map((item) => item.id === editingId ? mentor : item) : [...current, mentor])
+      startEdit(mentor)
     } catch (err) {
       window.alert(err.message)
     } finally {
@@ -269,16 +273,17 @@ export default function ManageMentorsPage() {
                   onClick={() => setFormOpen(false)}
                   className="flex-1 rounded-xl border border-accent/40 px-4 py-2.5 text-sm font-semibold text-ink/70 transition hover:bg-cream"
                 >
-                  Cancel
+                  {unchanged ? 'Close' : 'Cancel'}
                 </button>
-                <button
+                <SaveButton
                   type="button"
                   onClick={handleSave}
+                  saving={saving} saved={unchanged}
                   disabled={!name.trim() || saving}
                   className="flex-1 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-cream shadow-md shadow-primary/20 transition enabled:hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  {saving ? 'Saving…' : 'Save Mentor'}
-                </button>
+                  Save Mentor
+                </SaveButton>
               </div>
             </div>
           )}

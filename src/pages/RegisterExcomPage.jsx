@@ -1,6 +1,7 @@
+import SaveButton from '../components/SaveButton.jsx'
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import { useEffect, useState } from 'react'
-import { AlertCircle, Check, CheckCircle2, Inbox, Plus, Trash2, UserCog, X } from 'lucide-react'
+import { AlertCircle, Check, Inbox, Plus, Trash2, UserCog, X } from 'lucide-react'
 import MemberLayout from '../components/MemberLayout.jsx'
 import { getAccount } from '../lib/mockAuth.js'
 import {
@@ -21,7 +22,8 @@ export default function RegisterExcomPage() {
   const [rows, setRows] = useState([])
   const [appointments, setAppointments] = useState([])
   const [applications, setApplications] = useState([])
-  const [justSaved, setJustSaved] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [submitted, setSubmitted] = useState(false)
   const [error, setError] = useState(null)
 
   function refresh() {
@@ -34,6 +36,7 @@ export default function RegisterExcomPage() {
   }, [])
 
   function addRow() {
+    setSubmitted(false)
     setRows((prev) => [...prev, emptyRow()])
   }
 
@@ -47,24 +50,31 @@ export default function RegisterExcomPage() {
 
   async function handleSubmit(e) {
     e.preventDefault()
+    if (saving || !rows.length) return
     setError(null)
-    const validRows = rows.filter((r) => r.name.trim() && r.email.trim())
-    for (const row of validRows) {
-      const result = await registerExcomMember({
-        role: row.role,
-        name: row.name.trim(),
-        email: row.email.trim().toLowerCase(),
-        appointedByEmail: account?.email,
-        clubId: account?.clubId,
-      })
-      if (result?.error) {
-        setError(result.error)
-        return
+    setSaving(true)
+    try {
+      for (const row of rows) {
+        const result = await registerExcomMember({
+          role: row.role,
+          name: row.name.trim(),
+          email: row.email.trim().toLowerCase(),
+          appointedByEmail: account?.email,
+          clubId: account?.clubId,
+        })
+        if (result?.error) {
+          setError(result.error)
+          return
+        }
       }
+      setRows([])
+      setSubmitted(true)
+      refresh()
+    } catch (failure) {
+      setError(failure.message || 'Could not save the appointments. Try again.')
+    } finally {
+      setSaving(false)
     }
-    setRows([])
-    refresh()
-    setJustSaved(true)
   }
 
   async function handleRemoveAppointment(id) {
@@ -215,13 +225,12 @@ export default function RegisterExcomPage() {
             Add role
           </button>
 
-          {rows.length > 0 && (
-            <button
-              type="submit"
+          {(rows.length > 0 || appointments.length > 0 || submitted) && (
+            <SaveButton saving={saving} saved={!rows.length && (submitted || appointments.length > 0)}
               className="w-full rounded-xl bg-primary px-6 py-3 text-sm font-semibold text-cream shadow-md shadow-primary/20 transition hover:bg-primary-dark"
             >
               Save ExCom appointments
-            </button>
+            </SaveButton>
           )}
         </form>
 
@@ -229,13 +238,6 @@ export default function RegisterExcomPage() {
           <p className="mt-3 flex items-center gap-1.5 text-sm font-medium text-red-700">
             <AlertCircle size={15} />
             {error}
-          </p>
-        )}
-
-        {justSaved && (
-          <p className="mt-3 flex items-center gap-1.5 text-sm font-medium text-primary">
-            <CheckCircle2 size={15} />
-            Saved.
           </p>
         )}
 

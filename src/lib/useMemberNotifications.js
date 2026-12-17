@@ -26,21 +26,24 @@ export function useMemberNotifications({ clubId, enabled, invitedMeetingIds = nu
       refreshLocal()
       try {
         let query = supabase.from('agenda_notifications')
-          .select('id,meeting_id,message,created_at,read')
+          .select('id,meeting_id,kind,message,created_at,read')
         if (invited) query = query.in('meeting_id', invitationScope.split(',')).not('guest_invitation_id', 'is', null)
         else query = query.eq('club_id', clubId)
         const { data, error } = await query.order('id', { ascending: false }).limit(30)
         if (active && !error) setInbox({
           scope,
-          items: (data ?? []).map((row) => ({
-            id: `agenda-${row.id}`,
-            agendaId: row.id,
-            type: 'agenda_updated',
-            message: row.message,
-            link: invited ? invitedMeetingPath(row.meeting_id, 'agenda') : `/agenda?meeting=${row.meeting_id}`,
-            time: row.created_at,
-            read: row.read,
-          })),
+          items: (data ?? []).map((row) => {
+            const view = row.kind === 'evaluation_submitted' ? 'roles' : 'agenda'
+            return {
+              id: `agenda-${row.id}`,
+              agendaId: row.id,
+              type: row.kind,
+              message: row.message,
+              link: invited ? invitedMeetingPath(row.meeting_id, view) : `/${view}?meeting=${row.meeting_id}`,
+              time: row.created_at,
+              read: row.read,
+            }
+          }),
         })
       } finally {
         pending = false
@@ -68,7 +71,7 @@ export function useMemberNotifications({ clubId, enabled, invitedMeetingIds = nu
     if (unread.length) {
       const { error } = await supabase.from('agenda_notifications').update({ read: true }).in('id', unread)
       if (error) {
-        setReadError('Could not mark the agenda notifications as read. Try again.')
+        setReadError('Could not mark notifications as read. Try again.')
         return
       }
       setInbox((current) => current?.scope === scope ? {

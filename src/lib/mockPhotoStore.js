@@ -108,29 +108,33 @@ export async function addContentBlock(section, { title, content, files, clubId }
       url: await uploadClubPhoto(file, `club-page/${section}`, clubId),
     })),
   )
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('club_content_blocks')
     .insert({ section, title, content: content || null, photo_urls: uploaded, club_id: clubId })
+    .select('*').single()
   if (error) {
     console.error('[mockPhotoStore] addContentBlock failed:', error.message)
     throw new Error('Could not save this block — try again in a moment.')
   }
   logAction(`VPPR added a "${section}" block: "${title}"`)
+  return { id: data.id, title: data.title, content: data.content, photoUrls: data.photo_urls ?? [] }
 }
 
 // Title/content only — photos on an existing block are managed
 // separately (addContentBlockPhotos/removeContentBlockPhoto below), same
 // split as meeting theme vs. meeting photos.
 export async function updateContentBlockText(id, section, { title, content }) {
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('club_content_blocks')
     .update({ title, content: content || null })
     .eq('id', id)
+    .select('*').single()
   if (error) {
     console.error('[mockPhotoStore] updateContentBlockText failed:', error.message)
     throw new Error('Could not save this block — try again in a moment.')
   }
   logAction(`VPPR updated a "${section}" block: "${title}"`)
+  return { id: data.id, title: data.title, content: data.content, photoUrls: data.photo_urls ?? [] }
 }
 
 export async function addContentBlockPhotos(id, section, files) {
@@ -220,7 +224,7 @@ export async function upsertExcomProfile(
   )
   if (error) {
     console.error('[mockPhotoStore] upsertExcomProfile failed:', error.message)
-    return
+    throw new Error('Could not save the profile. Check your permissions and try again.')
   }
   logAction(`VPPR updated the ExCom profile for ${memberName}`)
 }

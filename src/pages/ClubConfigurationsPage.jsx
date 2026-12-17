@@ -1,3 +1,4 @@
+import SaveButton from '../components/SaveButton.jsx'
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -16,12 +17,15 @@ export default function ClubConfigurationsPage() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const [message, setMessage] = useState('')
+  const [savedSettings, setSavedSettings] = useState(null)
+  const saved = savedSettings?.bookingMeetingCount === Number(count) && savedSettings?.defaultSpeakerCount === Number(speakers)
+    && savedSettings?.regularMeetingDay === day && savedSettings?.regularMeetingTime === time
 
   useEffect(() => {
     let cancelled = false
     getClubConfigurations().then((settings) => {
       if (!cancelled) {
+        setSavedSettings(settings)
         setCount(String(settings.bookingMeetingCount))
         setSpeakers(String(settings.defaultSpeakerCount))
         setDay(settings.regularMeetingDay)
@@ -35,7 +39,7 @@ export default function ClubConfigurationsPage() {
 
   async function save(event) {
     event.preventDefault()
-    setMessage('')
+    if (saved || saving) return
     if (!isBookingMeetingCount(Number(count))) {
       setError('Enter a whole number between 1 and 52 upcoming meetings.')
       return
@@ -50,7 +54,9 @@ export default function ClubConfigurationsPage() {
       const settings = await saveClubConfigurations({ bookingMeetingCount: Number(count), regularMeetingDay: day, regularMeetingTime: time, defaultSpeakerCount: Number(speakers) })
       setCount(String(settings.bookingMeetingCount))
       setSpeakers(String(settings.defaultSpeakerCount))
-      setMessage('Club configurations saved. The upcoming meeting window is ready.')
+      setDay(settings.regularMeetingDay)
+      setTime(settings.regularMeetingTime)
+      setSavedSettings(settings)
     } catch (err) {
       setError(err.message)
     } finally {
@@ -91,7 +97,7 @@ export default function ClubConfigurationsPage() {
             <label htmlFor="booking-meeting-count" className="mt-4 block text-sm font-medium text-ink">Upcoming meetings open for booking</label>
             <input id="booking-meeting-count" type="number" min="1" max="52" step="1" required
               value={count} disabled={saving} aria-describedby="booking-window-description"
-              onChange={(event) => { setCount(event.target.value); setMessage('') }}
+              onChange={(event) => { setCount(event.target.value) }}
               className="mt-2 w-full max-w-xs rounded-lg border border-accent/30 bg-cream px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-60" />
             <p id="booking-window-description" className="mt-3 text-sm text-ink/60">
               Keep the next {isBookingMeetingCount(Number(count)) ? count : 'selected number of'} meetings open for role bookings (1–52).
@@ -101,34 +107,33 @@ export default function ClubConfigurationsPage() {
             <h2 className="mt-7 text-lg font-bold text-ink">Meeting roles</h2>
             <label htmlFor="default-speaker-count" className="mt-4 block text-sm font-medium text-ink">Default number of speakers</label>
             <input id="default-speaker-count" type="number" min="1" step="1" required value={speakers} disabled={saving} aria-describedby="speaker-count-description"
-              onChange={(event) => { setSpeakers(event.target.value); setMessage('') }}
+              onChange={(event) => { setSpeakers(event.target.value) }}
               className="mt-2 w-full max-w-xs rounded-lg border border-accent/30 bg-cream px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none disabled:opacity-60" />
             <p id="speaker-count-description" className="mt-3 text-sm text-ink/60">New meetings open only this many speaker slots, each with its own evaluator slot. Other meeting roles stay available.</p>
             <p className="mt-2 text-xs text-ink/50">Existing meetings and assignments are kept. Customize an existing meeting in Role Management.</p>
             <h2 className="mt-7 text-lg font-bold text-ink">Regular club schedule</h2>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <label className="text-sm font-medium text-ink" htmlFor="regular-meeting-day">Regular meeting day
-                <select id="regular-meeting-day" required value={day} disabled={saving} onChange={(event) => { setDay(event.target.value); setMessage('') }}
+                <select id="regular-meeting-day" required value={day} disabled={saving} onChange={(event) => { setDay(event.target.value) }}
                   className="mt-2 w-full rounded-lg border border-accent/30 bg-cream px-3 py-2 text-sm">
                   <option value="" disabled>Select a day</option>
                   {WEEKDAYS.map((weekday) => <option key={weekday}>{weekday}</option>)}
                 </select>
               </label>
               <label className="text-sm font-medium text-ink" htmlFor="regular-meeting-time">Regular meeting time
-                <input id="regular-meeting-time" type="time" required value={time} disabled={saving} onChange={(event) => { setTime(event.target.value); setMessage('') }}
+                <input id="regular-meeting-time" type="time" required value={time} disabled={saving} onChange={(event) => { setTime(event.target.value) }}
                   className="mt-2 w-full rounded-lg border border-accent/30 bg-cream px-3 py-2 text-sm" />
               </label>
             </div>
             <p className="mt-3 text-sm text-ink/60">Club timezone: {timezone?.replaceAll('_', ' ') || 'Not set'}. Opening networking precedes the regular meeting time; set its duration in Agenda Defaults.</p>
             <p className="mt-2 text-xs text-ink/50">Schedule changes apply to newly created meetings. Existing dates and bookings are kept; use Role Management to reschedule an existing meeting.</p>
-            <button type="submit" disabled={saving || count === '' || speakers === ''}
+            <SaveButton saving={saving} saved={saved} disabled={count === '' || speakers === ''}
               className="mt-5 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-cream disabled:opacity-40">
-              {saving ? 'Saving…' : 'Save configurations'}
-            </button>
+              Save configurations
+            </SaveButton>
           </form>
         )}
         {error && <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>}
-        {message && <p role="status" className="mt-4 text-sm text-primary">{message}</p>}
       </div>
     </MemberLayout>
   )
