@@ -115,6 +115,7 @@ function SpeakerSpeechDetails({ meeting, roleId, invitedView }) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [savedForm, setSavedForm] = useState(null)
+  const maxLevel = invitedView ? 5 : (paths.find((path) => path.id === form.enrollmentId)?.current_level ?? 1)
   const saved = savedForm !== null && form.enrollmentId === savedForm.enrollmentId
     && Number(form.level) === Number(savedForm.level) && Number(form.projectNumber) === Number(savedForm.projectNumber)
   useEffect(() => {
@@ -137,6 +138,10 @@ function SpeakerSpeechDetails({ meeting, roleId, invitedView }) {
   async function save(event) {
     event.preventDefault()
     if (saved || saving) return
+    if (Number(form.level) > maxLevel) {
+      setError(`Choose Level ${maxLevel} or earlier for this pathway.`)
+      return
+    }
     setSaving(true); setError('')
     try {
       await (invitedView ? saveGuestMeetingSpeech : saveMeetingSpeech)(meeting.id, roleId, form)
@@ -152,10 +157,18 @@ function SpeakerSpeechDetails({ meeting, roleId, invitedView }) {
     <h3 className="font-semibold text-ink">My speech details</h3>
     {loading ? <SpeakerDetailsSkeleton /> : paths.length ? <form onSubmit={save}>
       <fieldset disabled={saving} className={speechFields}>
-        <label className="text-sm">Pathway<select required className={speechInput} value={form.enrollmentId} onChange={(event) => setForm({ ...form, enrollmentId: event.target.value })}>
+        <label className="text-sm">Pathway<select required className={speechInput} value={form.enrollmentId} onChange={(event) => {
+          const enrollmentId = event.target.value
+          const limit = invitedView ? 5 : paths.find((path) => path.id === enrollmentId).current_level
+          setForm({ ...form, enrollmentId, level: Math.min(Number(form.level) || 1, limit) })
+        }}>
           {paths.map((path) => <option key={path.id} value={path.id}>{path.path_name}</option>)}
         </select></label>
-        <label className="text-sm">Level<input type="number" min="1" max="5" step="1" required className={speechInput} value={form.level} onChange={(event) => setForm({ ...form, level: event.target.value })} /></label>
+        <label className="text-sm">Level<input type="number" min="1" max={maxLevel} step="1" required className={speechInput}
+          onInvalid={(event) => {
+            if (event.currentTarget.validity.rangeOverflow) setError(`Choose Level ${maxLevel} or earlier for this pathway.`)
+          }}
+          value={form.level} onChange={(event) => { setForm({ ...form, level: event.target.value }); setError('') }} /></label>
         <div>
           <label className="block text-sm">Project number
             <input type="number" min="1" max="2147483647" step="any" required className={speechInput} aria-describedby={projectHintId} value={form.projectNumber} onChange={(event) => setForm({ ...form, projectNumber: event.target.value })} />
