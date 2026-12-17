@@ -33,7 +33,7 @@ import {
   scoreRoleDecline,
   scoreRoleCompletions,
   scoreRoleSelfSelect,
-  scorePresidentPresiding,
+  scorePresidingOfficer,
 } from './mockPointsStore.js'
 import { getEmailForRole } from './mockExcomRegistry.js'
 import { getClubById } from './mockClubRegistry.js'
@@ -667,7 +667,7 @@ export async function finalizeMeeting(meetingId) {
   })
   await scoreVpeFinalize(meeting, data.finalized_at)
   await scoreRoleCompletions(meeting)
-  await scorePresidentPresiding(meeting)
+  await scorePresidingOfficer(meeting)
 }
 
 // Reverses finalizeMeeting — re-opens the meeting for VPE edits (override,

@@ -21,6 +21,7 @@ test('SAA can edit meeting polls, VPE cannot, and repeated ExCom events are dedu
   const db = await productionDatabase()
   try {
     await db.exec(await readFile(new URL('../supabase/migrations/20261217111931_rebalance_excom_points.sql', import.meta.url), 'utf8'))
+    await db.exec(await readFile(new URL('../supabase/migrations/20261217113042_award_vpe_presiding_points.sql', import.meta.url), 'utf8'))
     await db.exec(`
       insert into clubs(id, name, status, president_email, timezone)
       values ('poll-club','Poll Club','approved','president@example.invalid','UTC'),
@@ -62,6 +63,8 @@ test('SAA can edit meeting polls, VPE cannot, and repeated ExCom events are dedu
     await award('meeting_photo_upload', 'batch-1')
     await award('meeting_photo_upload', 'batch-2')
     await assert.rejects(award('meeting_photo_upload', 'batch-1'), /duplicate key/)
+    await award('vpe_meeting_presided', null)
+    await assert.rejects(award('vpe_meeting_presided', null), /duplicate key/)
   } finally {
     await db.close()
   }

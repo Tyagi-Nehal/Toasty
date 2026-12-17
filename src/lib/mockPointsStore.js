@@ -657,24 +657,28 @@ export async function scoreFeedbackResponse(feedbackId, submittedAt, resolvedAt,
   })
 }
 
-// President: presided over the meeting — PO ("Presiding Officer") is a
-// fixed role auto-filled to whoever's President (resolveFixedRoleAssignee
-// in mockRolesStore.js), the same way SAA is auto-filled, so this is an
-// objective fact about who held that slot rather than something gated on
-// who's currently signed in (same reasoning as SAA's on_time_start above).
-// Sized to reach the same ~80 ceiling at a routine 4 meetings/month.
-// Called from finalizeMeeting(), alongside scoreVpeFinalize/
-// scoreRoleCompletions.
-export async function scorePresidentPresiding(meeting) {
-  if (!meeting) return
-  const poEntry = meeting.roles?.po
-  if (!poEntry || poEntry.status === 'open' || !poEntry.takenByEmail) return
+// PO defaults to the President and can be reassigned in View Role Status.
+export async function scorePresidingOfficer(meeting) {
+  const assignment = meeting?.roles?.po
+  const email = normalizeEmail(assignment?.takenByEmail)
+  if (!email || meeting.cancelled || !['taken', 'auto'].includes(assignment.status)) return
+
+  const { data: club, error } = await supabase.from('clubs')
+    .select('president_email')
+    .eq('id', meeting.clubId)
+    .eq('status', 'approved')
+    .maybeSingle()
+  if (error || !club) return
+
+  const isPresident = email === normalizeEmail(club.president_email)
+  if (!isPresident && !await getHeldRoleForEmailAndBase(email, 'VPE', meeting.clubId)) return
+
   await awardPointsOncePerMeeting({
-    role: 'President',
-    email: poEntry.takenByEmail,
+    role: isPresident ? 'President' : 'VPE',
+    email,
     meetingId: meeting.id,
-    category: 'meeting_presided',
-    points: 20,
+    category: isPresident ? 'meeting_presided' : 'vpe_meeting_presided',
+    points: isPresident ? 20 : 10,
     note: `Presided over ${meeting.dateLabel ?? meeting.date}`,
     clubId: meeting.clubId,
   })
