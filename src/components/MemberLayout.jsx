@@ -141,10 +141,11 @@ function MemberLayoutFrame({ children, guestMeeting = null, notificationsFeed })
   const account = getAccount()
   const ownFeed = useMemberNotifications({
     clubId: account?.clubId,
+    email: signedInAccount?.email,
     enabled: !notificationsFeed && (Boolean(invitation) || (!guestMeeting && account?.status === 'approved')),
     invitedMeetingIds: invitation?.meetings.map((meeting) => meeting.id) ?? null,
   })
-  const { notifications, markNotificationsRead, refreshLocal, readError } = notificationsFeed ?? ownFeed
+  const { notifications, markNotificationRead, markNotificationsRead, refreshLocal, readError } = notificationsFeed ?? ownFeed
   const unreadCount = notifications.filter((n) => !n.read).length
   const isExcomMember = (account?.excomRoles?.length ?? 0) > 0
   const navLinks = invitation ? baseNavLinks.map((link)=>({...link,to:invitation.path(invitation.meetingId,link.to === '/attendance-log' ? 'attendance' : link.to === '/dashboard' ? 'dashboard' : link.to.slice(1))})) : guestMeeting ? [{ to:'/invitations',label:'Invitations',icon:CalendarDays },...(guestMeeting === 'profile' ? [] : [{to:`/invited-meetings/${guestMeeting}/roles`,label:'Roles',icon:ClipboardList}])] : [
@@ -209,11 +210,14 @@ function MemberLayoutFrame({ children, guestMeeting = null, notificationsFeed })
                       {notifications.length > 0 ? (
                         notifications.slice(0, 8).map((n) => {
                           const Icon = notificationIcons[n.type] ?? defaultNotificationIcon
-                          const Wrapper = n.link ? Link : 'div'
                           return (
-                            <Wrapper
+                            <Link
                               key={n.id}
-                              {...(n.link ? { to: n.link, onClick: () => setNotifOpen(false) } : {})}
+                              to={n.link}
+                              onClick={() => {
+                                markNotificationRead(n)
+                                setNotifOpen(false)
+                              }}
                               className="flex gap-2.5 rounded-xl px-2.5 py-2 text-left transition hover:bg-cream"
                             >
                               <div
@@ -233,7 +237,7 @@ function MemberLayoutFrame({ children, guestMeeting = null, notificationsFeed })
                                 </p>
                                 <p className="mt-0.5 text-[11px] text-ink/40">{timeAgo(n.time)}</p>
                               </div>
-                            </Wrapper>
+                            </Link>
                           )
                         })
                       ) : (

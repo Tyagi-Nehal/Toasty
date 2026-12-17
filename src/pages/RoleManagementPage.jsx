@@ -3,6 +3,7 @@ import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import MeetingGuestList from '../components/MeetingGuestList.jsx'
 import { getMeetingGuests, roleAssignees } from '../lib/meetingGuests.js'
 import { useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   AlertTriangle,
   Bell,
@@ -34,7 +35,6 @@ import {
   getMeetingRoleEntries,
   getMeetings,
   getNotifications,
-  getRealNotificationsFor,
   getRoleFillSummary,
   overrideRole,
   removeMeetingRole,
@@ -45,6 +45,7 @@ import {
 import { getMembers, scoringWeights } from '../lib/mockRosterStore.js'
 import { getAccount } from '../lib/mockAuth.js'
 import { defaultAgendaMeeting, sortAgendaMeetings } from '../lib/agendaDetails.js'
+import { useMemberNotifications } from '../lib/useMemberNotifications.js'
 
 const OTHER_ROLE_VALUE = '__other__'
 
@@ -95,8 +96,18 @@ function timeAgo(isoString) {
 
 export default function RoleManagementPage() {
   const [meetings, setMeetings] = useState([])
-  const [activeMeetingId, setActiveMeetingId] = useState(null)
-  const [notifications, setNotifications] = useState(() => getNotifications())
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [activity, setActivity] = useState(() => getNotifications())
+  const account = getAccount()
+  const notificationsFeed = useMemberNotifications({
+    clubId: account?.clubId,
+    email: account?.email,
+    enabled: account?.status === 'approved',
+  })
+  const notifications = [
+    ...activity,
+    ...notificationsFeed.notifications.filter((notice) => notice.type === 'role_backed_out'),
+  ].sort((a, b) => Date.parse(b.time) - Date.parse(a.time))
   const [roster, setRoster] = useState([])
   const [guests, setGuests] = useState([])
   const [guestError, setGuestError] = useState('')
@@ -110,28 +121,14 @@ export default function RoleManagementPage() {
   const [customRoleName, setCustomRoleName] = useState('')
   const [changingRoles, setChangingRoles] = useState(false)
 
-  const activeMeeting = meetings.find((m) => m.id === activeMeetingId)
+  const requestedMeetingId = Number(searchParams.get('meeting'))
+  const activeMeeting = meetings.find((meeting) => meeting.id === requestedMeetingId)
+    ?? defaultAgendaMeeting(meetings) ?? meetings.at(-1)
+  const activeMeetingId = activeMeeting?.id ?? null
 
   function refresh() {
-    const loadingMeetings = getMeetings({ includeAgendaTiming: true }).then((fetched) => {
-      setMeetings(fetched)
-      // Preserve the user's selection when role actions refresh the data.
-      const upcoming = defaultAgendaMeeting(fetched)
-      setActiveMeetingId(
-        (prev) => prev ?? upcoming?.id ?? fetched[fetched.length - 1]?.id ?? null,
-      )
-    })
-    // Local action-log entries (this browser only) merged with real,
-    // cross-device notifications targeted at this VPE (e.g. a member
-    // declining a role on their own phone) — sorted together so the log
-    // reads as one timeline regardless of which device an event happened on.
-    const local = getNotifications()
-    getRealNotificationsFor(getAccount()?.email).then((real) => {
-      setNotifications(
-        [...local, ...real].sort((a, b) => new Date(b.time) - new Date(a.time)),
-      )
-    })
-    return loadingMeetings
+    setActivity(getNotifications())
+    return getMeetings({ includeAgendaTiming: true }).then(setMeetings)
   }
 
   useEffect(() => {
@@ -260,7 +257,7 @@ export default function RoleManagementPage() {
 
   if (!activeMeeting) {
     return (
-      <MemberLayout>
+      <MemberLayout notificationsFeed={notificationsFeed}>
         <LoadingSkeleton layout="role-board" />
       </MemberLayout>
     )
@@ -277,7 +274,7 @@ export default function RoleManagementPage() {
   const visibleNotifications = showAllNotifications ? notifications : notifications.slice(0, 5)
 
   return (
-    <MemberLayout>
+    <MemberLayout notificationsFeed={notificationsFeed}>
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
         <h1 className="text-2xl font-extrabold text-ink sm:text-3xl">Role Management</h1>
         <p className="mt-1 text-sm text-ink/60">
@@ -290,7 +287,7 @@ export default function RoleManagementPage() {
             id="role-status-meeting-date"
             value={activeMeetingId}
             disabled={changingRoles}
-            onChange={(event) => setActiveMeetingId(Number(event.target.value))}
+            onChange={(event) => setSearchParams({ meeting: event.target.value }, { replace: true })}
             className="mt-1 w-full rounded-lg border border-accent/30 bg-white px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none"
           >
             {visibleMeetings.map((m) => {
@@ -615,22 +612,27 @@ export default function RoleManagementPage() {
 
           <MeetingGuestList key={activeMeetingId} meetingId={activeMeetingId} guests={guests} onChanged={refreshGuests} />
           {guestError && <p role="alert" className="text-sm text-red-700">{guestError}</p>}
-          {/* Notifications log — lightened/secondary now that the status
-              card carries the primary information. Still global (the
-              underlying log has no per-meeting id, only a message
-              string), so it's labeled as covering every meeting. */}
           <div className="rounded-3xl bg-cream/60 p-6">
             <div className="flex items-center gap-2 text-sm font-semibold text-ink">
               <Bell size={16} className="text-primary" />
               Notifications Log
             </div>
             <p className="text-xs text-ink/40">Across all meetings</p>
+            {notificationsFeed.readError && <p role="alert" className="mt-2 text-xs text-red-700">{notificationsFeed.readError}</p>}
             {notifications.length > 0 ? (
               <>
                 <ul className="mt-4 space-y-4">
                   {visibleNotifications.map((n) => (
                     <li key={n.id} className="border-l-2 border-accent/30 pl-3">
-                      <p className="text-sm leading-snug text-ink/80">{n.message}</p>
+                      {n.link ? (
+                        <Link
+                          to={n.link}
+                          onClick={() => notificationsFeed.markNotificationRead(n)}
+                          className={`text-sm leading-snug hover:underline ${n.read ? 'text-ink/60' : 'font-semibold text-primary'}`}
+                        >
+                          {n.message}
+                        </Link>
+                      ) : <p className="text-sm leading-snug text-ink/80">{n.message}</p>}
                       <p className="mt-0.5 text-xs text-ink/40">{timeAgo(n.time)}</p>
                     </li>
                   ))}

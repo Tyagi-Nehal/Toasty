@@ -16,8 +16,9 @@ export default function InvitationsPage() {
   const [selectedClub, setSelectedClub] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const { notifications, markNotificationsRead, readError } = useMemberNotifications({
+  const { notifications, markNotificationRead, markNotificationsRead, readError } = useMemberNotifications({
     enabled: Boolean(email),
+    email,
     invitedMeetingIds: invitations.map((meeting) => meeting.meeting_id),
   })
   useEffect(()=>{
@@ -43,7 +44,7 @@ export default function InvitationsPage() {
         {readError && <p role="alert" className="mt-2 text-xs text-red-700">{readError}</p>}
         <ul className="mt-3 max-h-72 space-y-1 overflow-y-auto">
           {notifications.map((notice) => <li key={notice.id}>
-            <Link to={notice.link} className={`block rounded-xl px-3 py-2 text-sm hover:bg-cream ${notice.read ? 'text-ink/60' : 'font-semibold text-ink'}`}>
+            <Link to={notice.link} onClick={() => markNotificationRead(notice)} className={`block rounded-xl px-3 py-2 text-sm hover:bg-cream ${notice.read ? 'text-ink/60' : 'font-semibold text-ink'}`}>
               <p className="whitespace-pre-line break-words">{notice.message}</p>
               <time dateTime={notice.time} className="mt-1 block text-xs font-normal text-ink/50">{new Date(notice.time).toLocaleString()}</time>
             </Link>

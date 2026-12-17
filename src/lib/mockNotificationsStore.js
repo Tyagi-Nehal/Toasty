@@ -9,6 +9,19 @@
 const STORAGE_KEY = 'toasty_notifications'
 const MAX_ENTRIES = 30
 
+const notificationTabs = {
+  role_assigned: '/roles',
+  roles_finalized: '/roles',
+  meeting_cancelled: '/roles',
+  meeting_rescheduled: '/roles',
+  agenda_updated: '/agenda',
+  evaluation_submitted: '/roles',
+  poll_released: '/poll',
+  renewal_confirmed: '/profile',
+  account_approved: '/dashboard',
+  visit_request: '/approvals',
+}
+
 const hoursAgo = (h) => new Date(Date.now() - h * 3600 * 1000).toISOString()
 
 const seedNotifications = [
@@ -68,15 +81,18 @@ function writeState(list) {
 }
 
 export function getNotifications() {
-  return readState()
+  return readState().map((notice) => ({
+    ...notice,
+    link: notice.link || notificationTabs[notice.type] || '/dashboard',
+  }))
 }
 
 export function getUnreadCount() {
   return readState().filter((n) => !n.read).length
 }
 
-export function markAllRead() {
-  writeState(readState().map((n) => ({ ...n, read: true })))
+export function markLocalNotificationsRead(ids) {
+  writeState(readState().map((notice) => ids.includes(notice.id) ? { ...notice, read: true } : notice))
 }
 
 export function pushNotification({ type, message, link = null }) {

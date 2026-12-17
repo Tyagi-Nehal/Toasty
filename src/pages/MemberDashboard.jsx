@@ -59,6 +59,7 @@ export default function MemberDashboard() {
   const [backOutTarget, setBackOutTarget] = useState(null)
   const notificationsFeed = useMemberNotifications({
     clubId,
+    email,
     enabled: Boolean(invitation) || account?.status === 'approved',
     invitedMeetingIds: invitation?.meetings.map((meeting) => meeting.id) ?? null,
   })
@@ -203,12 +204,12 @@ export default function MemberDashboard() {
             <ul className="mt-4 space-y-3">
               {notifications.map((n) => {
                 const Icon = notificationIcons[n.type] ?? defaultNotificationIcon
-                const Wrapper = n.link ? Link : 'div'
                 return (
                   <li key={n.id}>
-                    <Wrapper
-                      {...(n.link ? { to: n.link } : {})}
-                      className={`flex gap-3 ${n.link ? 'rounded-xl transition hover:bg-cream' : ''}`}
+                    <Link
+                      to={n.link}
+                      onClick={() => notificationsFeed.markNotificationRead(n)}
+                      className="flex gap-3 rounded-xl transition hover:bg-cream"
                     >
                       <div
                         className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
@@ -227,7 +228,7 @@ export default function MemberDashboard() {
                         </p>
                         <p className="mt-0.5 text-xs text-ink/40">{timeAgo(n.time)}</p>
                       </div>
-                    </Wrapper>
+                    </Link>
                   </li>
                 )
               })}

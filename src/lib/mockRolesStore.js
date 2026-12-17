@@ -107,23 +107,15 @@ async function pushRoleNotificationTo(email, message, meetingId) {
   if (error) console.error('[mockRolesStore] pushRoleNotificationTo failed:', error.message)
 }
 
-// Most-recent-first, capped — same shape (id, message, time) as the
-// local getNotifications() above so RoleManagementPage can merge both
-// into one displayed list.
-export async function getRealNotificationsFor(email) {
+export async function getRealNotificationsFor(email, clubId) {
   const normalized = (email ?? '').trim().toLowerCase()
-  if (!normalized) return []
-  const { data, error } = await supabase
-    .from('role_notifications')
-    .select('*')
+  if (!normalized || !clubId) return { data: [], error: null }
+  return supabase.from('role_notifications')
+    .select('id,meeting_id,message,created_at,read')
+    .eq('club_id', clubId)
     .eq('recipient_email', normalized)
     .order('created_at', { ascending: false })
     .limit(MAX_LOG_ENTRIES)
-  if (error) {
-    console.error('[mockRolesStore] getRealNotificationsFor failed:', error.message)
-    return []
-  }
-  return (data ?? []).map((n) => ({ id: `real-${n.id}`, message: n.message, time: n.created_at }))
 }
 
 function roleName(roleId) {
@@ -663,7 +655,7 @@ export async function finalizeMeeting(meetingId) {
   pushNotification({
     type: 'roles_finalized',
     message: `Roles for ${meeting.dateLabel} are finalized — check your assignment.`,
-    link: '/roles',
+    link: `/roles?meeting=${meetingId}`,
   })
   await scoreVpeFinalize(meeting, data.finalized_at)
   await scoreRoleCompletions(meeting)
@@ -789,7 +781,7 @@ export async function cancelMeeting(meetingId, reason) {
   pushNotification({
     type: 'meeting_cancelled',
     message: `${meeting.dateLabel} has been cancelled${reason ? `: ${reason}` : '.'}`,
-    link: '/roles',
+    link: `/roles?meeting=${meetingId}`,
   })
 }
 
@@ -824,7 +816,7 @@ export async function rescheduleMeeting(meetingId, newDate) {
   pushNotification({
     type: 'meeting_rescheduled',
     message: `A meeting has moved — check the new date for ${meeting.label}.`,
-    link: '/roles',
+    link: `/roles?meeting=${meetingId}`,
   })
 }
 
