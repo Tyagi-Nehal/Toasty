@@ -12,6 +12,7 @@ test('only a current speaker can attach a PDF and only that speaker and the pair
       grant select on storage.objects to anon;
     `)
     await db.exec(await readFile(new URL('../supabase/migrations/20261216211756_meeting_evaluation_forms.sql', import.meta.url), 'utf8'))
+    await db.exec(await readFile(new URL('../supabase/migrations/20261217100546_completed_evaluation_forms.sql', import.meta.url), 'utf8'))
     const { rows: [bucket] } = await db.query("select public, file_size_limit, allowed_mime_types from storage.buckets where id = 'evaluation-forms'")
     assert.deepEqual(bucket, { public: false, file_size_limit: 6291456, allowed_mime_types: ['application/pdf'] })
 
@@ -44,6 +45,17 @@ test('only a current speaker can attach a PDF and only that speaker and the pair
       await db.query(`insert into meeting_role_assignments(meeting_id, club_id, role_id, status, taken_by_name, taken_by_email)
         values ($1, 'forms', $2, 'taken', $3, $4)`, [meetingId, role, person, email(person)])
     }
+    await db.query(`insert into meeting_guests(meeting_id, club_id, designation, name, email, revoked_at)
+      values ($1, 'forms', 'Guest', 'speaker', $2, now())`, [meetingId, email('speaker')])
+    const enrollmentId = '00000000-0000-4000-8000-000000000881'
+    const { rows: [{ id: assignmentId }] } = await db.query(
+      "select id from meeting_role_assignments where meeting_id = $1 and role_id = 'speaker-1'", [meetingId])
+    const { rows: [{ id: memberId }] } = await db.query(
+      "insert into members(club_id, name, email) values ('forms', 'Speaker', $1) returning id", [email('speaker')])
+    await db.query(`insert into pathway_enrollments(id, club_id, member_id, path_name, current_level)
+      values ($1, 'forms', $2, 'Dynamic Leadership', 2)`, [enrollmentId, memberId])
+    await db.query(`insert into meeting_speeches(assignment_id, club_id, enrollment_id, speaker_email, level, project_number)
+      values ($1, 'forms', $2, $3, 2, 4.2)`, [assignmentId, enrollmentId, email('speaker')])
 
     async function signIn(person, dbRole = 'authenticated') {
       await db.exec('reset role')
@@ -54,6 +66,9 @@ test('only a current speaker can attach a PDF and only that speaker and the pair
     const path = (slot, person) => `${meetingId}/speaker-${slot}/${ids[person]}.pdf`
     const visible = async () => (await db.query("select name from storage.objects where bucket_id = 'evaluation-forms' order by name")).rows.map(({ name }) => name)
     const attach = (name) => db.query("insert into storage.objects(bucket_id, name) values ('evaluation-forms', $1)", [name])
+    const completed = `completed/${meetingId}/speaker-1/${assignmentId}/${ids.speaker}/${ids.paired}.pdf`
+    const roleForm = async (role) => (await db.query('select * from get_completed_evaluation_form($1, $2)', [meetingId, role])).rows
+    const pathwayForms = async () => (await db.query('select * from get_my_pathway_evaluation_forms($1)', [enrollmentId])).rows
 
     await signIn('speaker')
     await attach(path(1, 'speaker'))
@@ -84,6 +99,28 @@ test('only a current speaker can attach a PDF and only that speaker and the pair
     }
     await signIn(null, 'anon')
     assert.deepEqual(await visible(), [])
+
+    await signIn('speaker')
+    assert.deepEqual(await roleForm('speaker-1'), [{ object_path: completed, uploaded: false }])
+    await assert.rejects(attach(completed), /row-level security/)
+    assert.deepEqual(await pathwayForms(), [])
+    await signIn('paired')
+    assert.deepEqual(await roleForm('evaluator-1'), [{ object_path: completed, uploaded: false }])
+    await attach(completed)
+    await db.query(`insert into storage.objects(bucket_id, name) values ('evaluation-forms', $1)
+      on conflict(bucket_id, name) do update set name = excluded.name`, [completed])
+    await assert.rejects(attach(completed.replace(ids.speaker, ids['other-speaker'])), /row-level security/)
+    assert.deepEqual(await pathwayForms(), [])
+    await signIn('other-evaluator')
+    assert.deepEqual(await roleForm('evaluator-1'), [])
+    assert.ok(!(await visible()).includes(completed))
+    await signIn('speaker')
+    assert.deepEqual(await roleForm('speaker-1'), [{ object_path: completed, uploaded: true }])
+    assert.ok((await visible()).includes(completed))
+    const [evaluation] = await pathwayForms()
+    assert.equal(evaluation.object_path, completed)
+    assert.equal(evaluation.level, 2)
+    assert.equal(Number(evaluation.project_number), 4.2)
 
     await db.exec('reset role')
     await db.query("update meeting_role_assignments set taken_by_email = $1 where meeting_id = $2 and role_id = 'speaker-1'", [email('replacement'), meetingId])

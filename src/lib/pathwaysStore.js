@@ -25,13 +25,19 @@ export async function getPathways(clubId, memberId, memberEmail) {
   return data ?? []
 }
 
-export async function getPathwayDetails(enrollmentId) {
-  const [entries, history] = await Promise.all([
+export async function getPathwayDetails(enrollmentId, includeEvaluations = false) {
+  const [entries, history, evaluations] = await Promise.all([
     supabase.from('pathway_entries').select('*').eq('enrollment_id', enrollmentId).order('level').order('created_at'),
     supabase.from('pathway_history').select('*').eq('enrollment_id', enrollmentId).order('changed_at', { ascending: false }).limit(50),
+    includeEvaluations && supabase.rpc('get_my_pathway_evaluation_forms', { p_enrollment_id: enrollmentId }),
   ])
   if (entries.error || history.error) throw entries.error || history.error
-  return { entries: entries.data ?? [], history: history.data ?? [] }
+  return {
+    entries: entries.data ?? [],
+    history: history.data ?? [],
+    evaluations: evaluations?.data ?? [],
+    evaluationsError: Boolean(evaluations?.error),
+  }
 }
 
 export async function getPathwayMeetings(clubId) {

@@ -1,4 +1,5 @@
 import EvaluationFormAttachment from '../components/EvaluationFormAttachment.jsx'
+import CompletedEvaluationForm from '../components/CompletedEvaluationForm.jsx'
 import ExplainedButton from '../components/ExplainedButton.jsx'
 import SkeletonText from '../components/SkeletonText.jsx'
 import { DEFAULT_ROLE_IDS, getRoleDefinition, meetingRoleDefinitions } from '../data/roleCatalog.js'
@@ -166,6 +167,13 @@ function AssignedRoleSkeleton({ roleId, invitedView, reason }) {
           <div className={`skeleton-shimmer h-9 rounded-full ${roleId.startsWith('speaker-') ? 'w-28' : 'w-52'}`} />
         </div>
         {roleId.startsWith('speaker-') && <p className="mt-1 text-xs"><SkeletonText>PDF only, up to 6 MB.</SkeletonText></p>}
+      </div>}
+      {/^(speaker|evaluator)-/.test(roleId) && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-accent/20 pt-4">
+        <div>
+          <p className="font-semibold">Completed evaluation</p>
+          <p className="mt-1 text-sm"><SkeletonText>Checking for a completed evaluation</SkeletonText></p>
+        </div>
+        {roleId.startsWith('evaluator-') && <div className="skeleton-shimmer h-9 w-48 rounded-full" />}
       </div>}
       {['saa', 'tmod', 'grammarian'].includes(roleId) && <div className="mt-4 space-y-3 border-t border-accent/20 pt-4">
         <div className="skeleton-shimmer h-4 w-48 rounded" />
@@ -379,7 +387,10 @@ export default function RoleSelectionPage({ invitedMeetingId = null }) {
               {role.id.startsWith('speaker-') && <SpeechTitleForm meeting={activeMeeting} roleId={role.id} />}
               <MeetingSpeechDetails key={`${activeMeeting.id}-${role.id}-speech`} meeting={activeMeeting} roleId={role.id} invitedView={invitedView} />
               {/^(speaker|evaluator)-[1-9]\d*$/.test(role.id) && (
-                <EvaluationFormAttachment meetingId={activeMeetingId} roleId={role.id} />
+                <>
+                  <EvaluationFormAttachment meetingId={activeMeetingId} roleId={role.id} />
+                  <CompletedEvaluationForm meetingId={activeMeetingId} roleId={role.id} />
+                </>
               )}
               <RoleAgendaDetails key={`${activeMeeting.id}-${role.id}`} meeting={activeMeeting} roleId={role.id} />
             </div>

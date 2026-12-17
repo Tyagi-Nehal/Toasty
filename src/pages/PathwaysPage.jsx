@@ -1,3 +1,4 @@
+import { CompletedEvaluationDownload } from '../components/CompletedEvaluationForm.jsx'
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { BookOpen, Pencil, Plus } from 'lucide-react'
@@ -139,11 +140,11 @@ export default function PathwaysPage({ manage = false }) {
     setDetails({ entries: [], history: [] })
     if (!pathId) { setDetailsLoading(false); return }
     setDetailsLoading(true)
-    getPathwayDetails(pathId).then((result) => { if (!stopped) setDetails(result) })
+    getPathwayDetails(pathId, !canEdit).then((result) => { if (!stopped) setDetails(result) })
       .catch((failure) => { if (!stopped) setError(failure.message) })
       .finally(() => { if (!stopped) setDetailsLoading(false) })
     return () => { stopped = true }
-  }, [pathId, revision])
+  }, [pathId, revision, canEdit])
   function saved(row, isPath) {
     setEditor(null)
     if (isPath) setPathId(row.id)
@@ -181,13 +182,18 @@ export default function PathwaysPage({ manage = false }) {
           <p className="mt-3 text-xs text-ink/50">Last updated by {path.updated_by} · {new Date(path.updated_at).toLocaleDateString()}</p>
         </section>
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3"><h2 className="font-bold">Projects and speeches</h2>{canEdit && <button disabled={!!editor || detailsLoading} onClick={() => setEditor({ kind: 'entry' })} className={buttonClass}><Plus size={16} />Add progress</button>}</div>
+        {details.evaluationsError && <p role="alert" className="mt-2 text-sm text-red-700">
+          Could not load your completed evaluations. <button type="button" onClick={() => setRevision((value) => value + 1)} className="underline">Reload records</button>
+        </p>}
         {detailsLoading ? <LoadingSkeleton compact label="Loading pathway progress">
           {levels.map((level) => <div key={level} className="space-y-2 rounded-2xl border border-accent/30 bg-white p-5">
             <div className="skeleton-shimmer h-6 w-16 rounded" /><div className="skeleton-shimmer h-5 w-28 rounded" />
           </div>)}
         </LoadingSkeleton> : levels.map((level) => <section key={level} className="mt-4 rounded-2xl border border-accent/30 bg-white p-5">
           <h3 className="font-bold">Level {level}</h3>
-          {!details.entries.some((entry) => entry.level === level) && <p className="mt-2 text-sm text-ink/50">No records yet.</p>}
+          {!details.entries.some((entry) => entry.level === level) && !details.evaluations?.some((evaluation) => evaluation.level === level) && (
+            <p className="mt-2 text-sm text-ink/50">No records yet.</p>
+          )}
           {details.entries.filter((entry) => entry.level === level).map((entry) => <article key={entry.id} className="mt-3 border-t border-accent/20 pt-3">
             <div className="flex justify-between gap-3"><div><p className="text-xs font-semibold uppercase text-primary">{ENTRY_KINDS[entry.kind]} · {STATUS_LABELS[entry.status]}</p><h4 className="font-semibold">{entry.title}</h4></div>{canEdit && <button disabled={!!editor} onClick={() => setEditor({ kind: 'entry', record: entry })} className="text-sm font-semibold text-primary">Edit</button>}</div>
             {entry.project_name && <p className="mt-1 text-sm">Project: {entry.project_name}</p>}
@@ -195,6 +201,19 @@ export default function PathwaysPage({ manage = false }) {
             {entry.meeting_id && <p className="mt-1 text-sm text-ink/60">{meetings.find((meeting) => meeting.id === entry.meeting_id)?.label ?? `Meeting #${entry.meeting_id}`}</p>}
             {entry.notes && <p className="mt-2 whitespace-pre-wrap text-sm">{entry.notes}</p>}
           </article>)}
+          {details.evaluations?.filter((evaluation) => evaluation.level === level).map((evaluation) => (
+            <article key={evaluation.object_path} className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-accent/20 pt-3">
+              <div>
+                <p className="text-xs font-semibold uppercase text-primary">Completed evaluation</p>
+                <h4 className="font-semibold">{evaluation.speech_title || `Project ${evaluation.project_number}`}</h4>
+                <p className="mt-1 text-sm text-ink/60">
+                  {evaluation.speech_title && `Project ${evaluation.project_number} · `}
+                  {evaluation.meeting_label} · {dateLabel(evaluation.meeting_date)}
+                </p>
+              </div>
+              <CompletedEvaluationDownload path={evaluation.object_path} roleId={evaluation.role_id} />
+            </article>
+          ))}
         </section>)}
         <details className="mt-6 rounded-2xl border border-accent/30 bg-white p-5"><summary className="cursor-pointer font-semibold">Recent changes</summary><ul className="mt-3 space-y-3">{details.history.map((event) => <li key={event.id} className="text-sm"><p>{event.before_record ? 'Updated' : 'Added'} {event.after_record.title ?? event.after_record.path_name} · {STATUS_LABELS[event.after_record.status]}</p><p className="text-xs text-ink/50">{event.changed_by} · {new Date(event.changed_at).toLocaleString()}</p></li>)}</ul></details>
       </>}
