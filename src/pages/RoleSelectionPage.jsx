@@ -4,6 +4,7 @@ import ExplainedButton from '../components/ExplainedButton.jsx'
 import SkeletonText from '../components/SkeletonText.jsx'
 import { DEFAULT_ROLE_IDS, getRoleDefinition, meetingRoleDefinitions } from '../data/roleCatalog.js'
 import MeetingRoleBriefing, { IntroductionCardsSkeleton } from '../components/MeetingRoleBriefing.jsx'
+import MeetingRoleGuide from '../components/MeetingRoleGuide.jsx'
 import SpeechTitleForm from '../components/SpeechTitleForm.jsx'
 import { useInvitation } from '../lib/InvitationContext.jsx'
 import InvitedMeetingAgenda from '../components/InvitedMeetingAgenda.jsx'
@@ -203,6 +204,7 @@ export function RolesPageSkeleton({ invitedView = false } = {}) {
         <IntroductionCardsSkeleton roleIds={roleIds} candidates={hinted?.assignedRoleIds
           ?? (invitedMeeting ? Object.keys(invitedMeeting.roles ?? {}) : DEFAULT_ROLE_IDS)} />
       </section>}
+      <MeetingRoleGuide roles={meetingRoleDefinitions(roleIds)} loading />
       <div aria-hidden="true" className="mt-6 space-y-3">
         {defaultRoleRows.map((role) => (
           <RoleCard key={role.id} role={role} loading>
@@ -411,6 +413,7 @@ export default function RoleSelectionPage({ invitedMeetingId = null }) {
         )}
 
         <MeetingRoleBriefing key={`briefing-${activeMeeting.id}`} meeting={activeMeeting} />
+        <MeetingRoleGuide key={activeMeeting.id} roles={myRoles} />
 
         {/* Role list — only roles actually on this meeting (Role
             Management can add/remove per meeting, e.g. no Table Topics
