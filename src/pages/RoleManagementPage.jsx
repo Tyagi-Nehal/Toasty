@@ -153,9 +153,13 @@ export default function RoleManagementPage() {
   }
 
   async function doFinalize() {
-    await finalizeMeeting(activeMeetingId)
-    setShowFinalizeConfirm(false)
-    refresh()
+    try {
+      await finalizeMeeting(activeMeetingId)
+      setShowFinalizeConfirm(false)
+      refresh()
+    } catch (failure) {
+      window.alert(failure.message)
+    }
   }
 
   // Only interrupt with a confirmation when there's something to actually
@@ -277,7 +281,7 @@ export default function RoleManagementPage() {
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
         <h1 className="text-2xl font-extrabold text-ink sm:text-3xl">Role Management</h1>
         <p className="mt-1 text-sm text-ink/60">
-          Manage role assignments for upcoming meetings.
+          Manage role assignments for upcoming meetings. Finalize at least 12 hours before the scheduled start to earn up to 20 points, with 2 points off for each open or TBD role.
         </p>
 
         <div className="mt-6 max-w-lg">

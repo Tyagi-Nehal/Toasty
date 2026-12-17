@@ -249,7 +249,7 @@ function App() {
       <Route
         path="/poll-editor"
         element={
-          <RequireExcomRole role="VPE">
+          <RequireExcomRole role="SAA">
             <PollEditorPage />
           </RequireExcomRole>
         }

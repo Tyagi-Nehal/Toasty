@@ -71,9 +71,12 @@ const quickActionsByRole = [
       { to: '/club-configurations', label: 'Club Configurations', icon: Settings },
       { to: '/assign-mentors', label: 'Assign Mentors', icon: GraduationCap },
       { to: '/pathway-progress', label: 'Pathway Progress', icon: GraduationCap },
-      { to: '/poll-editor', label: 'Open Poll Editor', icon: Vote },
       { to: '/manage-pathways', label: 'Manage Pathways', icon: GraduationCap },
     ],
+  },
+  {
+    role: 'SAA',
+    actions: [{ to: '/poll-editor', label: 'Open Poll Editor', icon: Vote }],
   },
   {
     role: 'Secretary',

@@ -87,13 +87,14 @@ export async function approveSignup(id) {
     .from('member_signups')
     .update({ status: 'approved', approved_at: new Date().toISOString() })
     .eq('id', id)
+    .eq('status', 'pending')
     .select('name, email, club_id')
-    .single()
+    .maybeSingle()
   // A newly approved member is real now — make sure they exist on the
   // roster, or the Treasurer would have nobody to mark them Paid/active
   // for (see ensureRosterMember).
   if (data?.name && data?.email) await ensureRosterMember(data.name, data.email, data.club_id)
-  await scoreSignupApproval(data?.club_id)
+  await scoreSignupApproval(data?.club_id, data?.email)
 }
 
 export async function rejectSignup(id) {
@@ -116,6 +117,9 @@ export async function preregisterMember({ name, email, clubId }) {
   const normalizedEmail = normalizeEmail(email)
   if (!trimmedName || !normalizedEmail) return { error: 'Name and email are required.' }
 
+  const prior = await supabase.from('member_signups').select('status').eq('club_id', clubId)
+    .eq('email', normalizedEmail).maybeSingle()
+  if (prior.error) return { error: 'Could not check this member’s registration. Try again.' }
   const { error } = await supabase.from('member_signups').upsert(
     {
       name: trimmedName,
@@ -129,6 +133,6 @@ export async function preregisterMember({ name, email, clubId }) {
   if (error) return { error: error.message ?? 'Something went wrong. Please try again.' }
 
   await ensureRosterMember(trimmedName, normalizedEmail, clubId)
-  await scoreSignupApproval(clubId)
+  if (prior.data?.status !== 'approved') await scoreSignupApproval(clubId, normalizedEmail)
   return { name: trimmedName, email: normalizedEmail }
 }

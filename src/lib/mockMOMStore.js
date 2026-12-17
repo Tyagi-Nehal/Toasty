@@ -50,6 +50,6 @@ export async function saveSubmittedMOM(meetingId, mom, meta) {
     return null
   }
   const meeting = await getMeeting(meetingId)
-  await scoreMomSubmission(meeting, mom, submittedAt)
+  await scoreMomSubmission(meeting, submittedAt)
   return { ...mom, ...meta, submittedAt }
 }

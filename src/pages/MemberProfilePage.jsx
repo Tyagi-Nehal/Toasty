@@ -46,6 +46,12 @@ const categoryLabels = {
 const excomCategoryLabels = {
   president_deduction: 'President’s point deduction',
   finalize_agenda: 'Finalized + agenda sent by Tuesday',
+  roles_finalized_on_time: 'Finalized roles on time',
+  manual_role_assignment: 'Manually assigned a role',
+  guest_registered: 'Registered a meeting guest',
+  saa_meeting_service: 'Served as meeting SAA',
+  meeting_photo_upload: 'Uploaded meeting photos',
+  new_member_secured: 'Registered a new club member',
   no_repetition: 'No role repetition',
   external_booking: 'Booked an external guest',
   mom_on_time: 'MOM submitted on time',
@@ -74,6 +80,12 @@ const categoryRules = {
 
 const excomCategoryRules = {
   finalize_agenda: '+18 when the agenda is sent and the meeting finalized by Tuesday of its week.',
+  roles_finalized_on_time: 'Up to +20 for finalizing at least 12 hours before the meeting, less 2 per TBD or open role.',
+  manual_role_assignment: '+2 per meeting role manually assigned to a Toastmaster.',
+  guest_registered: '+4 per guest registered for a meeting in View Role Status.',
+  saa_meeting_service: '+12 for serving as the SAA when assigned to that meeting.',
+  meeting_photo_upload: '+15 per group-photo upload within 48 hours of the scheduled start, with no monthly cap.',
+  new_member_secured: '+35 per new member approved or registered.',
   no_repetition: '+2 when every filled role went to a different person.',
   external_booking: '+5 for booking an outside guest into a role (max 4 a month).',
   mom_on_time: '+10 for submitting the minutes within 48h of the meeting.',

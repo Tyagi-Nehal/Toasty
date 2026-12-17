@@ -353,15 +353,11 @@ export async function addMeetingGroupPhotos(meeting, files) {
     })),
   )
   const existing = await getMeetingPhotos(meeting.id)
-  const isFirstUpload = (existing?.photos ?? []).length === 0
   const next = await upsertMeetingPhotosRow(meeting, {
     photos: [...(existing?.photos ?? []), ...uploaded],
   })
   logAction(`VPPR added ${uploaded.length} photo${uploaded.length === 1 ? '' : 's'} for ${meeting.dateLabel}`)
-  // Points score off the first real upload for this meeting, not every
-  // subsequent add — "photos submitted on time" means it happened once,
-  // promptly, not that every edit afterward should re-check the window.
-  if (isFirstUpload) await scorePhotosSubmission(meeting, new Date().toISOString())
+  if (uploaded.length) await scorePhotosSubmission(meeting, new Date().toISOString(), uploaded[0].id)
   return next
 }
 

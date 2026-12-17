@@ -3,7 +3,7 @@ import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import { getMeetingGuests, roleAssignees } from '../lib/meetingGuests.js'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { Clock, History, Lock, Megaphone, Plus, Printer, RotateCcw, Send, Trash2, X } from 'lucide-react'
+import { Clock, History, Lock, Plus, Printer, RotateCcw, Trash2, X } from 'lucide-react'
 import MemberLayout from '../components/MemberLayout.jsx'
 import CancelledMeetingNotice from '../components/CancelledMeetingNotice.jsx'
 import AgendaPrintView from '../components/AgendaPrintView.jsx'
@@ -14,14 +14,12 @@ import {
   addAgendaRow,
   generateAgenda,
   getAgenda,
-  getAgendaChangeSummary,
   getAgendaHistory,
   mergeAgendaDetails,
   minutesToTime,
   persistAgenda,
   removeAgendaRow,
   rescheduleAgendaTimes,
-  sendAgendaToMembers,
   shortenName,
   openAgendaDraft,
 } from '../lib/mockAgendaStore.js'
@@ -348,14 +346,7 @@ export default function AgendaEditorPage() {
     }, 700)
   }
 
-  // Every discrete action below (Generate, Reset, Add/Remove Row, Send)
-  // does its own immediate write. Without this, a debounced autosave
-  // scheduled by a keystroke just before the click could still be
-  // pending and fire ~700ms later with its own stale closure of the
-  // agenda from *before* the action ran — silently overwriting a just-
-  // completed Send (reverting sentAt back to null) or a fresh
-  // Generate/Reset with old data. This is exactly the bug behind Theme/
-  // Word of the Day/Meaning appearing to "un-save" after a refresh.
+  // Immediate writes supersede any pending debounced edit.
   function cancelPendingSave() {
     if (saveTimerRef.current) {
       clearTimeout(saveTimerRef.current)
@@ -470,12 +461,6 @@ export default function AgendaEditorPage() {
     await runAgendaAction(() => removeAgendaRow(activeMeetingId, agenda, itemId))
   }
 
-  async function handleSend() {
-    cancelPendingSave()
-    await runAgendaAction(() => sendAgendaToMembers(activeMeetingId, agenda))
-  }
-
-  const changeSummary = agenda ? getAgendaChangeSummary(agenda) : null
   const isPast = (activeMeeting?.hoursUntilMeeting ?? 0) < 0
 
   const missingPrintFields = [!agenda?.theme?.trim() && 'Theme', !agenda?.wordOfDay?.trim() && 'Word of the Day'].filter(Boolean)
@@ -487,11 +472,6 @@ export default function AgendaEditorPage() {
   const generateDisabledReason = activeMeeting?.cancelled ? 'Reschedule the cancelled meeting before generating an agenda.'
     : isPast ? 'Agenda generation is available for upcoming meetings.' : ''
 
-  const sendDisabledReason = activeMeeting?.cancelled ? 'Reschedule the cancelled meeting before sending an agenda.'
-    : isPast ? 'Agendas can be sent for upcoming meetings.'
-      : loadingAgenda ? 'Wait for the agenda to load.'
-        : !agenda ? 'A prepared agenda is required to send.'
-        : missingPrintFields.length ? `Fill in ${missingPrintFields.join(' and ')} before sending.` : ''
   const resetDisabledReason = generateDisabledReason || (loadingAgenda ? 'Wait for the agenda to load.' : !agenda ? 'A prepared agenda is required to reset.' : '')
 
   const orderedMeetings = sortAgendaMeetings(meetings)
@@ -532,23 +512,16 @@ export default function AgendaEditorPage() {
               Agenda Editor
             </h1>
             <p className="mt-1 text-sm text-ink/60">
-              Build and send the agenda for the selected meeting.
+              Edit the agenda shown to members for the selected meeting.
             </p>
           </div>
-          <div className="grid w-full items-start gap-3 sm:w-auto sm:grid-cols-3">
+          <div className="grid w-full items-start gap-3 sm:w-auto sm:grid-cols-2">
             <ExplainedButton
               onClick={handleReset}
               reason={resetDisabledReason}
               className="flex w-full items-center justify-center gap-2 rounded-xl border border-accent/40 px-4 py-2.5 text-sm font-semibold text-ink/60 enabled:hover:border-red-300 enabled:hover:text-red-600 disabled:opacity-40"
             >
               <RotateCcw size={16} /> Reset
-            </ExplainedButton>
-            <ExplainedButton
-              reason={sendDisabledReason}
-              onClick={handleSend}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-cream enabled:hover:bg-primary-dark disabled:opacity-40"
-            >
-              <Send size={16} /> Send to Members
             </ExplainedButton>
             <ExplainedButton
               reason={printDisabledReason}
@@ -589,11 +562,6 @@ export default function AgendaEditorPage() {
             Last auto-generated:{' '}
             {agenda?.updatedAt ? timeAgo(agenda.updatedAt) : 'never'}
           </span>
-          <span className="flex items-center gap-1.5">
-            <Send size={12} />
-            Last sent to members:{' '}
-            {agenda?.sentAt ? timeAgo(agenda.sentAt) : 'never'}
-          </span>
           {saving && <span className="font-medium text-primary">Saving…</span>}
         </div>
 
@@ -601,19 +569,6 @@ export default function AgendaEditorPage() {
           <div className="mt-4 flex items-start gap-3 rounded-2xl bg-cream p-4 text-sm text-ink/70">
             <Lock size={18} className="mt-0.5 shrink-0 text-ink/40" />
             <p>This meeting has already happened — the agenda is read-only.</p>
-          </div>
-        )}
-
-        {changeSummary && (
-          <div className="mt-4 flex items-start gap-3 rounded-2xl bg-accent/15 p-4 text-sm text-ink/70">
-            <Megaphone size={18} className="mt-0.5 shrink-0 text-primary" />
-            <p>
-              <span className="font-semibold text-ink">
-                Edited since last send
-              </span>{' '}
-              — {changeSummary}. Members will see this change and be
-              re-notified once you send again.
-            </p>
           </div>
         )}
 

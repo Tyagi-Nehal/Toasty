@@ -21,9 +21,8 @@
 // poll are later phases — not handled here.
 
 import { supabase } from './supabaseClient.js'
-import { getAgenda } from './mockAgendaStore.js'
 import { getEmailForRole, getHeldRoleForEmailAndBase } from './mockExcomRegistry.js'
-import { getDeclinePenalty } from './points.js'
+import { getDeclinePenalty, getMeetingDateTime, vpeFinalizationScore } from './points.js'
 import { getAccount } from './mockAuth.js'
 
 function normalizeEmail(email) {
@@ -68,51 +67,10 @@ function getCurrentMonthRange() {
   return { start: start.toISOString(), end: end.toISOString() }
 }
 
-// "5:15 PM" -> { hours: 17, minutes: 15 }. Falls back to 5pm if the
-// stored time doesn't parse — meetings.time is freeform text, not a
-// real time column.
-function parseTimeToHM(timeStr) {
-  const match = (timeStr ?? '').trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i)
-  if (!match) return { hours: 17, minutes: 0 }
-  let hours = parseInt(match[1], 10)
-  const minutes = parseInt(match[2], 10)
-  const meridiem = match[3]?.toUpperCase()
-  if (meridiem === 'PM' && hours !== 12) hours += 12
-  if (meridiem === 'AM' && hours === 12) hours = 0
-  return { hours, minutes }
-}
-
-function timeOnDate(dateStr, timeStr) {
-  if (!dateStr) return null
-  const { hours, minutes } = parseTimeToHM(timeStr)
-  const d = new Date(`${dateStr}T00:00:00`)
-  d.setHours(hours, minutes, 0, 0)
-  return d
-}
-
-// Meeting's scheduled start, as a real Date — treated as the reference
-// point for every "within 48h of the meeting" check in this file (there's
-// no separate "meeting closure/end" field to be more precise than that).
-function getMeetingDateTime(meeting) {
-  return timeOnDate(meeting?.date, meeting?.time)
-}
-
 function isWithin48HoursAfter(actionTime, referenceDateTime) {
   if (!referenceDateTime) return false
   const diffMs = new Date(actionTime).getTime() - referenceDateTime.getTime()
   return diffMs >= 0 && diffMs <= 48 * 60 * 60 * 1000
-}
-
-// The Tuesday of the same week as the meeting (or the meeting's own date,
-// if the meeting itself is on a Tuesday) — the VPE's finalize+agenda
-// deadline. getDay(): 0=Sun..6=Sat, Tuesday=2.
-function getPrecedingTuesdayDeadline(meetingDateStr) {
-  const meetingDate = new Date(`${meetingDateStr}T23:59:59`)
-  const diffToTuesday = (meetingDate.getDay() - 2 + 7) % 7
-  const tuesday = new Date(meetingDate)
-  tuesday.setDate(tuesday.getDate() - diffToTuesday)
-  tuesday.setHours(23, 59, 59, 999)
-  return tuesday
 }
 
 async function awardPoints({ role, email, meetingId, category, points, note, subjectEmail, clubId }) {
@@ -130,7 +88,7 @@ async function awardPoints({ role, email, meetingId, category, points, note, sub
   })
   // Scoring is a side effect of a real action (submitting a MOM, etc.) —
   // it should never fail or block that action, only log if it does.
-  if (error) console.error('[mockPointsStore] awardPoints failed:', error.message)
+  if (error && error.code !== '23505') console.error('[mockPointsStore] awardPoints failed:', error.message)
 }
 
 // Skips if this exact (role, email, category, meeting) has already been
@@ -149,34 +107,6 @@ async function awardPointsOncePerMeeting({ role, email, meetingId, category, poi
     .maybeSingle()
   if (existing) return
   await awardPoints({ role, email: normalized, meetingId, category, points, note, clubId })
-}
-
-// Caps how many *events* (not points) count per month — e.g. only the
-// first 3 new-member registrations in a month earn points, a 4th still
-// happens for real but doesn't add more that month.
-async function awardPointsWithMonthlyEventCap({
-  role,
-  email,
-  category,
-  points,
-  note,
-  maxEventsPerMonth,
-  clubId,
-}) {
-  const normalized = normalizeEmail(email)
-  if (!normalized) return
-  const { start, end } = getCurrentMonthRange()
-  const { count } = await supabase
-    .from('excom_points')
-    .select('id', { count: 'exact', head: true })
-    .eq('role', role)
-    .eq('email', normalized)
-    .eq('category', category)
-    .eq('club_id', clubId)
-    .gte('awarded_at', start)
-    .lt('awarded_at', end)
-  if ((count ?? 0) >= maxEventsPerMonth) return
-  await awardPoints({ role, email: normalized, meetingId: null, category, points, note, clubId })
 }
 
 // Same monthly event cap, but also deduped per subject (e.g. the member
@@ -278,114 +208,47 @@ export async function getMonthlyBreakdown(role, email, clubId) {
   return [...byCategory.entries()].map(([category, points]) => ({ category, points }))
 }
 
-// VPE: finalize+agenda-by-Tuesday, and no-role-repetition. Called from
-// finalizeMeeting() with the meeting view (already has .roles and .date)
-// fetched just before the finalize write. Sized so these two alone reach
-// the same 80/month ceiling every other role has at a routine ~4
-// meetings — external_booking (below) is genuine extra credit on top,
-// not required to get there, since VPE can't control whether outside
-// guests actually show up to book.
-export async function scoreVpeFinalize(meeting) {
-  const vpeEmail = await getActingEmailForRole('VPE', meeting?.clubId)
-  if (!vpeEmail || !meeting) return
-
-  const takenNames = Object.values(meeting.roles ?? {})
-    .map((r) => r.takenBy)
-    .filter(Boolean)
-  if (takenNames.length > 0 && takenNames.length === new Set(takenNames).size) {
-    await awardPointsOncePerMeeting({
-      role: 'VPE',
-      email: vpeEmail,
-      meetingId: meeting.id,
-      category: 'no_repetition',
-      points: 2,
-      note: `No role repetition for ${meeting.dateLabel ?? meeting.date}`,
-      clubId: meeting.clubId,
-    })
-  }
-
-  if (!meeting.date) return
-  const deadline = getPrecedingTuesdayDeadline(meeting.date)
-  if (new Date() > deadline) return // finalized itself after the deadline
-  const agenda = await getAgenda(meeting.id)
-  if (agenda?.sentAt && new Date(agenda.sentAt) <= deadline) {
-    await awardPointsOncePerMeeting({
-      role: 'VPE',
-      email: vpeEmail,
-      meetingId: meeting.id,
-      category: 'finalize_agenda',
-      points: 18,
-      note: `Finalized + agenda sent by Tuesday for ${meeting.dateLabel ?? meeting.date}`,
-      clubId: meeting.clubId,
-    })
-  }
+export async function scoreVpeFinalize(meeting, finalizedAt) {
+  const points = vpeFinalizationScore(meeting, finalizedAt)
+  if (!points) return
+  const email = await getActingEmailForRole('VPE', meeting.clubId)
+  if (!email) return
+  await awardPoints({ role: 'VPE', email, meetingId: meeting.id, category: 'roles_finalized_on_time',
+    points, note: `Finalized roles at least 12 hours before ${meeting.dateLabel ?? meeting.date}`, clubId: meeting.clubId })
 }
 
-// VPE: booking an external (non-member) guest into a role via Override —
-// capped 4/month, deduped per external person per month so re-editing the
-// same override doesn't burn multiple capped slots. "External" means
-// takenByEmail is empty — the Override modal now only leaves email blank
-// when the VPE explicitly used the "Other (guest)" field, not when
-// picking a real member from the roster dropdown, so this no longer
-// needs to fuzzy-match the typed name against the roster itself. Called
-// from overrideRole() whenever the VPE assigns someone via Override.
-export async function scoreExternalBooking(takenByName, takenByEmail, clubId) {
-  const trimmedName = (takenByName ?? '').trim()
-  if (!trimmedName || takenByEmail) return
-  const vpeEmail = await getActingEmailForRole('VPE', clubId)
-  if (!vpeEmail) return
-
-  await awardPointsWithMonthlySubjectCap({
-    role: 'VPE',
-    email: vpeEmail,
-    subjectEmail: trimmedName,
-    category: 'external_booking',
-    points: 5,
-    note: `Booked an external guest, ${trimmedName}, into a role`,
-    maxEventsPerMonth: 4,
-    clubId,
-  })
+export async function scoreManualRoleAssignment(meeting, roleId, takenByEmail) {
+  const assignee = normalizeEmail(takenByEmail)
+  if (!meeting || meeting.cancelled || !assignee) return
+  const email = await getActingEmailForRole('VPE', meeting.clubId)
+  if (!email) return
+  const [member, guest] = await Promise.all([
+    supabase.from('members').select('id').eq('club_id', meeting.clubId)
+      .eq('email', assignee).eq('is_test_account', false).limit(1).maybeSingle(),
+    supabase.from('meeting_guests').select('id').eq('meeting_id', meeting.id).eq('club_id', meeting.clubId)
+      .eq('email', assignee).is('revoked_at', null).in('designation', ['TM', 'DTM']).maybeSingle(),
+  ])
+  if (!member.data && !guest.data) return
+  await awardPoints({ role: 'VPE', email, subjectEmail: roleId, meetingId: meeting.id,
+    category: 'manual_role_assignment', points: 2, note: `Manually assigned ${roleId}`, clubId: meeting.clubId })
 }
 
-// Secretary: MOM submitted within 48h. SAA: meeting started on time, per
-// the MOM's own reported startTime. Called from saveSubmittedMOM().
-// SAA's award isn't gated by who's acting — it's not "SAA's job done by
-// someone else," it's an objective fact about the meeting (it started
-// on time) that's only reported via this form; SAA already did the
-// actual work of running it on time regardless of who typed up the MOM.
-export async function scoreMomSubmission(meeting, mom, submittedAt) {
+export async function scoreGuestRegistration(meetingId, clubId, guestEmail) {
+  const email = await getActingEmailForRole('VPE', clubId)
+  if (!email) return
+  await awardPoints({ role: 'VPE', email, subjectEmail: guestEmail, meetingId, category: 'guest_registered',
+    points: 4, note: 'Registered a meeting guest in View Role Status', clubId })
+}
+
+export async function scoreMomSubmission(meeting, submittedAt) {
   if (!meeting) return
-  const scheduled = getMeetingDateTime(meeting)
-
   const secretaryEmail = await getActingEmailForRole('Secretary', meeting.clubId)
-  if (secretaryEmail && isWithin48HoursAfter(submittedAt, scheduled)) {
+  if (secretaryEmail && isWithin48HoursAfter(submittedAt, getMeetingDateTime(meeting))) {
     await awardPointsOncePerMeeting({
-      role: 'Secretary',
-      email: secretaryEmail,
-      meetingId: meeting.id,
-      category: 'mom_on_time',
-      points: 10,
-      note: `MOM submitted within 48h for ${meeting.dateLabel ?? meeting.date}`,
-      clubId: meeting.clubId,
+      role: 'Secretary', email: secretaryEmail, meetingId: meeting.id,
+      category: 'mom_on_time', points: 10,
+      note: `MOM submitted within 48h for ${meeting.dateLabel ?? meeting.date}`, clubId: meeting.clubId,
     })
-  }
-
-  if (mom?.startTime && scheduled) {
-    const actualStart = timeOnDate(meeting.date, mom.startTime)
-    if (actualStart && actualStart <= scheduled) {
-      const saaEmail = await getEmailForRole('SAA', meeting.clubId)
-      if (saaEmail) {
-        await awardPointsOncePerMeeting({
-          role: 'SAA',
-          email: saaEmail,
-          meetingId: meeting.id,
-          category: 'on_time_start',
-          points: 20,
-          note: `Meeting started on time for ${meeting.dateLabel ?? meeting.date}`,
-          clubId: meeting.clubId,
-        })
-      }
-    }
   }
 }
 
@@ -407,76 +270,20 @@ export async function scoreAttendanceSubmission(meeting, submittedAt) {
   })
 }
 
-// VPPR: photos submitted within 48h — up to 20/meeting, capped at
-// 80 total for the month (a hybrid of the two cap styles above: once
-// per meeting, but also bounded by a running monthly points total).
-// Sized so routine on-time uploads alone reach the same 80 ceiling every
-// other role has, with growth_bonus landing as genuine extra credit on
-// top rather than something needed to get there.
-export async function scorePhotosSubmission(meeting, submittedAt) {
-  if (!meeting) return
-  const vpprEmail = await getActingEmailForRole('VPPR', meeting.clubId)
-  if (!vpprEmail) return
-  const scheduled = getMeetingDateTime(meeting)
-  if (!isWithin48HoursAfter(submittedAt, scheduled)) return
-
-  const normalized = normalizeEmail(vpprEmail)
-  const { data: existing } = await supabase
-    .from('excom_points')
-    .select('id')
-    .eq('category', 'photos_on_time')
-    .eq('meeting_id', meeting.id)
-    .eq('email', normalized)
-    .limit(1)
-    .maybeSingle()
-  if (existing) return
-
-  const { start, end } = getCurrentMonthRange()
-  const { data: monthRows } = await supabase
-    .from('excom_points')
-    .select('points')
-    .eq('role', 'VPPR')
-    .eq('email', normalized)
-    .eq('category', 'photos_on_time')
-    .eq('club_id', meeting.clubId)
-    .gte('awarded_at', start)
-    .lt('awarded_at', end)
-  const monthTotal = (monthRows ?? []).reduce((sum, row) => sum + row.points, 0)
-  const remaining = Math.max(0, 80 - monthTotal)
-  if (remaining === 0) return
-
-  await awardPoints({
-    role: 'VPPR',
-    email: normalized,
-    meetingId: meeting.id,
-    category: 'photos_on_time',
-    points: Math.min(20, remaining),
-    note: `Photos submitted within 48h for ${meeting.dateLabel ?? meeting.date}`,
-    clubId: meeting.clubId,
-  })
+export async function scorePhotosSubmission(meeting, submittedAt, batchId) {
+  if (!meeting || meeting.cancelled || !isWithin48HoursAfter(submittedAt, getMeetingDateTime(meeting))) return
+  const email = await getActingEmailForRole('VPPR', meeting.clubId)
+  if (!email) return
+  await awardPoints({ role: 'VPPR', email, subjectEmail: batchId, meetingId: meeting.id,
+    category: 'meeting_photo_upload', points: 15, note: 'Uploaded meeting photos within 48 hours', clubId: meeting.clubId })
 }
 
-// VPM: new member registered, capped at just 1/month -- VPM has no other
-// automatic, always-available point source (unlike every other role,
-// their entire score depends on someone actually applying to join), so
-// the first approval in a month is worth the full 80-point ceiling on
-// its own rather than needing 3 separate signups to get there. Doesn't
-// fix a genuinely zero-signup month (nothing to do, nothing to score,
-// same as any role in a month with zero meetings), but makes hitting
-// parity realistic with any recruitment activity at all, not a lot of
-// it. Then checks the shared growth bonus. Called from approveSignup().
-export async function scoreSignupApproval(clubId) {
-  const vpmEmail = await getActingEmailForRole('VPM', clubId)
-  if (vpmEmail) {
-    await awardPointsWithMonthlyEventCap({
-      role: 'VPM',
-      email: vpmEmail,
-      category: 'new_member_registered',
-      points: 80,
-      note: 'New member registered',
-      maxEventsPerMonth: 1,
-      clubId,
-    })
+export async function scoreSignupApproval(clubId, memberEmail) {
+  if (!clubId || !memberEmail) return
+  const email = await getActingEmailForRole('VPM', clubId)
+  if (email) {
+    await awardPoints({ role: 'VPM', email, subjectEmail: memberEmail, category: 'new_member_secured',
+      points: 35, note: 'Registered a new club member', clubId })
   }
   await checkGrowthBonus(clubId)
 }

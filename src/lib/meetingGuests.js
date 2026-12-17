@@ -1,5 +1,6 @@
 import { supabase } from './supabaseClient.js'
 import { getAccount } from './mockAuth.js'
+import { scoreGuestRegistration } from './mockPointsStore.js'
 
 export async function getMyMeetingInvitations() {
   const { data, error } = await supabase.rpc('get_my_meeting_invitations')
@@ -13,11 +14,20 @@ export async function getMeetingGuests(meetingId) {
   return (data ?? []).map((guest) => ({ ...guest, isGuest: true }))
 }
 export async function saveMeetingGuest(meetingId, form) {
-  const { error } = await supabase.from('meeting_guests').upsert({
-    meeting_id: meetingId, club_id: getAccount()?.clubId, designation: form.designation,
-    name: form.name.trim(), email: form.email.trim().toLowerCase(), revoked_at: null,
-  }, { onConflict: 'meeting_id,email' })
+  const clubId = getAccount()?.clubId
+  const email = form.email.trim().toLowerCase()
+  const values = { meeting_id: meetingId, club_id: clubId, designation: form.designation,
+    name: form.name.trim(), email, revoked_at: null }
+  const { data, error } = await supabase.from('meeting_guests')
+    .upsert(values, { onConflict: 'meeting_id,email', ignoreDuplicates: true }).select('id').maybeSingle()
   if (error) throw error
+  if (data) {
+    await scoreGuestRegistration(meetingId, clubId, email)
+    return
+  }
+  const updated = await supabase.from('meeting_guests').update(values)
+    .eq('meeting_id', meetingId).eq('club_id', clubId).eq('email', email)
+  if (updated.error) throw updated.error
 }
 export async function revokeMeetingGuest(id) {
   const { error } = await supabase.from('meeting_guests').update({ revoked_at: new Date().toISOString() }).eq('id', id)

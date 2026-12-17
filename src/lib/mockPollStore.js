@@ -10,7 +10,8 @@
 import { supabase } from './supabaseClient.js'
 import { getAccount } from './mockAuth.js'
 import { findNextActiveMeeting, getMeetings } from './mockRolesStore.js'
-import { getAgenda } from './mockAgendaStore.js'
+import { getAgenda, syncAgendaWithRoleBoard } from './mockAgendaStore.js'
+import { numberedRole } from './speakerPairs.js'
 import { pushNotification } from './mockNotificationsStore.js'
 
 const LOG_KEY = 'toasty_poll_history'
@@ -24,13 +25,13 @@ const CATEGORY_TEMPLATE = [
     id: 'best-speaker',
     title: 'Best Speaker',
     description: 'Which prepared speech stood out most tonight?',
-    roleIds: ['speaker-1', 'speaker-2'],
+    roleKind: 'speaker',
   },
   {
     id: 'best-evaluator',
     title: 'Best Evaluator',
     description: 'Whose evaluation was most helpful and specific?',
-    roleIds: ['evaluator-1', 'evaluator-2'],
+    roleKind: 'evaluator',
   },
   {
     id: 'best-tagl',
@@ -123,6 +124,22 @@ function nameForRoleFromAgendaItem(item, roleId) {
   return line.replace(/^(?:TM|DTM|Guest)\s+/, '').trim() || null
 }
 
+export function buildPollCategories(meeting, agenda) {
+  const numberedSlots = Object.keys(meeting.roles)
+    .map((id) => ({ id, ...numberedRole(id) }))
+    .filter((slot) => slot.kind)
+    .sort((a, b) => a.number - b.number)
+
+  return CATEGORY_TEMPLATE.map(({ id, title, description, roleIds, roleKind }) => {
+    const slots = roleIds ?? numberedSlots.filter((slot) => slot.kind === roleKind).map((slot) => slot.id)
+    const candidates = slots.map((roleId) => {
+      const item = agenda?.items.find((row) => row.roleIds?.includes(roleId))
+      return nameForRoleFromAgendaItem(item, roleId) ?? displayName(meeting.roles[roleId]?.takenBy)
+    }).filter((name) => name && name.toUpperCase() !== 'TBD')
+    return { id, title, description, candidates: [...new Set(candidates)] }
+  })
+}
+
 // Builds (or rebuilds) the poll's candidate lists from the agenda if it's
 // been generated, otherwise straight from the meeting's confirmed roles.
 // Rebuilding always resets isOpen/releasedAt/closedAt to a fresh draft —
@@ -130,20 +147,9 @@ function nameForRoleFromAgendaItem(item, roleId) {
 export async function buildPollFromAgenda() {
   const meeting = await targetMeeting()
   if (!meeting) return null
-  const agenda = await getAgenda(meeting.id)
-
-  const categories = CATEGORY_TEMPLATE.map((cat) => {
-    const candidates = cat.roleIds
-      .map((roleId) => {
-        if (agenda) {
-          const item = agenda.items.find((i) => i.roleIds?.includes(roleId))
-          return nameForRoleFromAgendaItem(item, roleId)
-        }
-        return displayName(meeting.roles[roleId]?.takenBy)
-      })
-      .filter(Boolean)
-    return { id: cat.id, title: cat.title, description: cat.description, candidates }
-  })
+  const savedAgenda = await getAgenda(meeting.id)
+  const agenda = savedAgenda ? await syncAgendaWithRoleBoard(meeting.id, savedAgenda, { meeting, readOnly: true }) : null
+  const categories = buildPollCategories(meeting, agenda)
 
   const { data: existing } = await supabase
     .from('polls')

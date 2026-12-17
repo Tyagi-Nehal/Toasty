@@ -16,6 +16,7 @@ import { ADD_SPEAKER_VALUE, numberedRole, pairAssignmentSnapshot, evaluatorManag
 import { supabase } from './supabaseClient.js'
 import { getClubConfigurations } from './clubConfigurations.js'
 import { getUpcomingBookingMeetings } from './meetingBooking.js'
+import { isUnfilledRole } from './points.js'
 import { clubDate, clubDayEnd, clubTime } from './clubSchedule.js'
 import {
   getMembers,
@@ -27,7 +28,7 @@ import {
 } from './mockRosterStore.js'
 import { getAttendanceStatsByMember } from './mockAttendanceStore.js'
 import {
-  scoreExternalBooking,
+  scoreManualRoleAssignment,
   scoreVpeFinalize,
   scoreRoleDecline,
   scoreRoleCompletions,
@@ -514,7 +515,9 @@ export async function overrideRole(meetingId, roleId, { takenBy, takenByEmail })
       ? `VPE manually assigned ${roleName(roleId)} to ${takenBy} for ${meeting.dateLabel}`
       : `VPE reopened ${roleName(roleId)} for ${meeting.dateLabel}`,
   )
-  if (takenBy && takenBy!=='TBD') await scoreExternalBooking(takenBy, takenByEmail, meeting.clubId)
+  if (takenBy && takenBy !== 'TBD' && meeting.roles[roleId]?.takenByEmail !== takenByEmail) {
+    await scoreManualRoleAssignment(meeting, roleId, takenByEmail)
+  }
 }
 
 // Speaker changes use server-side numbering and a single transaction per pair.
@@ -645,22 +648,24 @@ export async function autoAssignMeeting(meetingId) {
   return runAutoAssign(meetingId, 'VPE')
 }
 
-// Locks in the current role assignments and announces them — same
-// pushNotification pattern mockAgendaStore.js's sendAgendaToMembers()
-// already uses, for consistency rather than inventing a new mechanism.
+// Locks the current assignments and records finalization for scoring.
 export async function finalizeMeeting(meetingId) {
   const meeting = await getMeeting(meetingId)
-  await supabase
+  if (!meeting || meeting.finalized || meeting.cancelled) return
+  const { data, error } = await supabase
     .from('meetings')
     .update({ finalized: true, finalized_at: new Date().toISOString() })
-    .eq('id', meetingId)
+    .eq('id', meetingId).eq('finalized', false).eq('cancelled', false)
+    .select('finalized_at').maybeSingle()
+  if (error) throw new Error('Could not finalize roles. Refresh and try again.')
+  if (!data) return
   logAction(`VPE finalized roles for ${meeting.dateLabel}`)
   pushNotification({
     type: 'roles_finalized',
     message: `Roles for ${meeting.dateLabel} are finalized — check your assignment.`,
     link: '/roles',
   })
-  await scoreVpeFinalize(meeting)
+  await scoreVpeFinalize(meeting, data.finalized_at)
   await scoreRoleCompletions(meeting)
   await scorePresidentPresiding(meeting)
 }
@@ -749,10 +754,10 @@ export async function getRoleHistoryForEmail(email, name) {
 // returned by getMeetings(), no extra fetch.
 export function getRoleFillSummary(meeting) {
   const entries = Object.values(meeting.roles)
-  const filled = entries.filter((r) => r.status !== 'open').length
+  const filled = entries.filter((r) => !isUnfilledRole(r)).length
   const open = entries.length - filled
   const requiredOpen = Object.entries(meeting.roles).filter(
-    ([roleId, r]) => r.status === 'open' && !isOptionalForFinalize(roleId),
+    ([roleId, r]) => isUnfilledRole(r) && !isOptionalForFinalize(roleId),
   ).length
   const phase = meeting.finalized
     ? requiredOpen > 0

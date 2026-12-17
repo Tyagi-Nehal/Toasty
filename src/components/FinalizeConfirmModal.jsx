@@ -11,7 +11,7 @@ export default function FinalizeConfirmModal({ openCount, meetingLabel, onClose,
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between">
-          <h2 className="text-lg font-bold text-ink">Finalize with open roles?</h2>
+          <h2 className="text-lg font-bold text-ink">Finalize with unfilled roles?</h2>
           <button
             type="button"
             onClick={onClose}
@@ -26,9 +26,8 @@ export default function FinalizeConfirmModal({ openCount, meetingLabel, onClose,
         <div className="mt-4 flex items-start gap-2 rounded-xl bg-accent/15 p-3 text-sm text-ink/70">
           <AlertTriangle size={16} className="mt-0.5 shrink-0 text-primary" />
           <span>
-            {openCount} speaker/evaluator role{openCount === 1 ? ' is' : 's are'} still open —
-            that's fine to finalize with, since those often get claimed closer to the
-            meeting. Finalizing locks the board and notifies members.
+            {openCount} role{openCount === 1 ? ' is' : 's are'} open or TBD. Each unfilled role reduces the on-time award by 2 points.
+            Finalizing locks the role board.
           </span>
         </div>
 

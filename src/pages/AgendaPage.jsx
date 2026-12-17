@@ -5,11 +5,11 @@ import { useInvitation } from '../lib/InvitationContext.jsx'
 import MeetingDateSelect from '../components/MeetingDateSelect.jsx'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Clock, User, Megaphone, CalendarClock } from 'lucide-react'
+import { Clock, User, CalendarClock } from 'lucide-react'
 import MemberLayout from '../components/MemberLayout.jsx'
 import { getAccount } from '../lib/mockAuth.js'
 import { useAgendaDetailsUpdates } from '../lib/useAgendaDetailsUpdates.js'
-import { getAgenda, mergeAgendaDetails, getAgendaChangeSummary, syncAgendaWithRoleBoard } from '../lib/mockAgendaStore.js'
+import { getAgenda, mergeAgendaDetails, syncAgendaWithRoleBoard } from '../lib/mockAgendaStore.js'
 import { getMeetings } from '../lib/mockRolesStore.js'
 import { defaultAgendaMeeting, hasMeetingLink, hasVenue, isMeetingLink } from '../lib/agendaDetails.js'
 
@@ -84,7 +84,6 @@ function AgendaLine({ value, loading }) {
 }
 
 function AgendaContent({ agenda, meeting, account, loading = false }) {
-  const changeSummary = getAgendaChangeSummary(agenda)
   const meetingLabel = meeting?.label ?? (loading ? 'Meeting 00' : '')
   const dateLabel = agenda.dateLabel || (loading ? meeting?.dateLabel || 'Thursday, 00 Month' : '')
   const heading = meetingLabel ? `${meetingLabel} — ${dateLabel}` : dateLabel
@@ -135,16 +134,6 @@ function AgendaContent({ agenda, meeting, account, loading = false }) {
             }
           />
         </div>
-
-        {changeSummary && (
-          <div className="mt-4 flex items-start gap-3 rounded-2xl bg-accent/15 p-4 text-sm text-ink/70">
-            <Megaphone size={18} className="mt-0.5 shrink-0 text-primary" />
-            <p>
-              <span className="font-semibold text-ink">Agenda Updated</span> —{' '}
-              {loading ? <SkeletonText>{changeSummary}</SkeletonText> : changeSummary}
-            </p>
-          </div>
-        )}
 
         {/* Desktop table */}
         <div className="mt-6 hidden overflow-hidden rounded-2xl border border-accent/30 bg-white sm:block">
