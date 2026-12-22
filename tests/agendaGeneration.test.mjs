@@ -161,3 +161,55 @@ test('reopening an older agenda drops the removed pair and updates the surviving
     delete globalThis.__toastyAgendaFixture.roles
   }
 })
+
+test('editing a generated agenda follows role additions and removals without replacing unrelated agenda rows', async () => {
+  const originalRoles = {
+    tmod: { takenBy: 'Meeting Host' },
+    ge: { takenBy: 'Old GE' },
+    timer: { takenBy: 'Old Timer' },
+    grammarian: { takenBy: 'Original Grammarian' },
+    ttm: { takenBy: 'Old TTM' },
+  }
+  globalThis.__toastyAgendaFixture.roles = originalRoles
+  try {
+    const initial = await generateAgenda(109, null)
+    const manual = { id: 'manual', segment: 'Club announcements', name: 'Club President', roleIds: [] }
+    const items = initial.items.flatMap((row) => {
+      if (row.roleIds.includes('ge') && row.roleIds.includes('timer')) {
+        return [{ ...row, name: 'TM Old G.\nTM Old T.\nGuest Grammarian', manualNameOverride: true }]
+      }
+      if (row.roleIds.includes('ttm')) return [{ ...row, name: 'Guest TTM', manualNameOverride: true }, manual]
+      return [row]
+    })
+    await persistAgenda(109, { ...initial, items })
+    const roles = {
+      tmod: originalRoles.tmod,
+      grammarian: originalRoles.grammarian,
+      listener: { takenBy: 'New Listener' },
+      'speaker-4': { takenBy: 'New Speaker' },
+      'evaluator-4': { takenBy: 'New Evaluator' },
+      'Club Quiz Host': { takenBy: 'New Host' },
+    }
+    const meeting = { id: 109, roles }
+    const synced = await openAgendaDraft(meeting)
+    const tagl = synced.items.find((row) => row.tagl)
+    assert.deepEqual(tagl.roleIds, ['grammarian', 'listener'])
+    assert.equal(tagl.segment, 'Grammarian\nListener')
+    assert.equal(tagl.rolePlayer, 'GRAMMARIAN\nLISTENER')
+    assert.equal(tagl.name, 'Guest Grammarian\nTM New L.')
+    assert.ok(synced.items.some((row) => row.segment === 'Toastmaster of the Day Address'))
+    assert.ok(!synced.items.some((row) => row.roleIds.some((id) => ['ge', 'timer', 'ttm'].includes(id))))
+    assert.ok(!synced.items.some((row) => /General Evaluator|GE Introduction|Table Topic/.test(row.segment)))
+    assert.deepEqual(synced.items.filter((row) => row.speakerRoleId === 'speaker-4').map((row) => row.segment), [
+      'Toastmaster of the Day + Evaluator 1 Introduction', 'Speech Guidelines',
+      'Toastmaster of the Day + Speaker Introduction', 'Speech Delivery',
+    ])
+    assert.equal(synced.items.find((row) => row.roleIds.includes('speaker-4')).name, 'TM New S.')
+    assert.equal(synced.items.find((row) => row.roleIds.includes('evaluator-4')).name, 'TM New E.')
+    assert.equal(synced.items.find((row) => row.roleIds.includes('Club Quiz Host')).name, 'TM New H.')
+    assert.deepEqual(synced.items.find((row) => row.id === manual.id), manual)
+    assert.deepEqual((await openAgendaDraft(meeting)).items, synced.items)
+  } finally {
+    delete globalThis.__toastyAgendaFixture.roles
+  }
+})

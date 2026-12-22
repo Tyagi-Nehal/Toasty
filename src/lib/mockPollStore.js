@@ -133,7 +133,7 @@ export function buildPollCategories(meeting, agenda) {
   return CATEGORY_TEMPLATE.map(({ id, title, description, roleIds, roleKind }) => {
     const slots = roleIds ?? numberedSlots.filter((slot) => slot.kind === roleKind).map((slot) => slot.id)
     const candidates = slots.map((roleId) => {
-      const item = agenda?.items.find((row) => row.roleIds?.includes(roleId))
+      const item = agenda?.items.find((row) => !row.manualNameOverride && row.roleIds?.includes(roleId))
       return nameForRoleFromAgendaItem(item, roleId) ?? displayName(meeting.roles[roleId]?.takenBy)
     }).filter((name) => name && name.toUpperCase() !== 'TBD')
     return { id, title, description, candidates: [...new Set(candidates)] }

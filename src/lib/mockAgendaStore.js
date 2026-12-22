@@ -28,8 +28,9 @@ import { hasMeetingLink, isMeetingLink } from './agendaDetails.js'
 import { getClubConfigurations } from './clubConfigurations.js'
 import { agendaDurations } from './agendaDefaults.js'
 import { agendaStartMinutes } from './clubSchedule.js'
-import { syncAgendaRoleItems, syncAgendaSpeakerRows } from './agendaRoleSync.js'
+import { agendaRoleIds, reconcileAgendaRows, taglFields } from './agendaRoleSync.js'
 
+import { meetingRoleDefinitions } from '../data/roleCatalog.js'
 import { speakerPairNumbers } from './speakerPairs.js'
 
 const LOG_KEY = 'toasty_agenda_history'
@@ -240,27 +241,6 @@ export async function saveRoleAgendaDetails(meetingId, roleId, draft) {
   if (error) throw error
 }
 
-const TAGL_LABELS = {
-  ge: 'GE',
-  timer: 'TIMER',
-  'ah-counter': 'AH COUNTER',
-  grammarian: 'GRAMMARIAN',
-  listener: 'LISTENER',
-}
-
-// The club's real printed agendas list Timer/Ah Counter/Grammarian/
-// Listener a second time as sub-lines under the TAGL row's own Segment
-// text (not just in the Role Player column) — matching that exactly,
-// title-case here vs. the Role Player column's all-caps abbreviations.
-// GE isn't repeated as a sub-line since "General Evaluator" is already
-// named in the segment title itself.
-const TAGL_SEGMENT_SUBLABELS = {
-  timer: 'Timer',
-  'ah-counter': 'Ah Counter',
-  grammarian: 'Grammarian',
-  listener: 'Listener',
-}
-
 // Builds the agenda's row list from whatever roles actually exist on
 // this meeting (meeting.roles, from Role Management's add/remove) —
 // not a fixed template. A role not on the meeting (e.g. Table Topics
@@ -285,25 +265,19 @@ export function openAgendaDraft(meeting) {
   return pending
 }
 
-export async function generateAgenda(meetingId, existingAgenda, { reset = false } = {}) {
-  const meeting = await getMeeting(meetingId)
-  const configurations = await getClubConfigurations()
-  const durations = agendaDurations(configurations.agendaDurations)
-  const guestNames = new Map((await getMeetingGuestRoleNames(meetingId)).map((guest)=>[guest.role_id, `${guest.designation} ${guest.name}`]))
+function agendaRoleName(roles, guestNames, roleId) {
+  const { takenBy, takenByEmail } = roles[roleId] ?? {}
+  if (takenBy === 'TBD' && !takenByEmail) return 'TBD'
+  return takenBy ? guestNames.get(roleId) ?? `TM ${shortenName(takenBy)}` : ''
+}
+
+function buildAgendaItems(meeting, named, durations, initialStart) {
   const has = (roleId) => roleId in meeting.roles
-  const named = (roleId) => {
-    const takenBy = meeting.roles[roleId]?.takenBy
-    if(takenBy==='TBD' && !meeting.roles[roleId]?.takenByEmail)return 'TBD'
-    return takenBy ? guestNames.get(roleId) ?? `TM ${shortenName(takenBy)}` : ''
-  }
   const tmod = has('tmod') ? named('tmod') : ''
 
   const items = []
-  const initialStart = existingAgenda?.overallStartTime
-    ? timeToMinutes(existingAgenda.overallStartTime)
-    : agendaStartMinutes(configurations.regularMeetingTime, durations.openingNetworking)
   let cursor = initialStart
-  function addRow(segment, rolePlayer, name, durationMin, roleIds = [], speakerRoleId) {
+  function addRow(segment, rolePlayer, name, durationMin, roleIds = [], links = {}) {
     const startTime = minutesToTime(cursor)
     cursor += durationMin
     items.push({
@@ -314,22 +288,22 @@ export async function generateAgenda(meetingId, existingAgenda, { reset = false 
       rolePlayer,
       name,
       roleIds,
-      ...(speakerRoleId ? { speakerRoleId } : {}),
+      ...links,
     })
   }
   function addSpeakerRows(slot, number) {
     const speakerRoleId = `speaker-${slot}`
     const evaluatorRoleId = `evaluator-${slot}`
     if (has('tmod')) {
-      addRow(`Toastmaster of the Day + Evaluator ${number} Introduction`, 'TMOD', tmod, durations.evaluatorIntroduction, ['tmod'], speakerRoleId)
+      addRow(`Toastmaster of the Day + Evaluator ${number} Introduction`, 'TMOD', tmod, durations.evaluatorIntroduction, ['tmod'], { speakerRoleId })
     }
     if (has(evaluatorRoleId)) {
-      addRow('Speech Guidelines', 'Evaluator', named(evaluatorRoleId), durations.speechGuidelines, [evaluatorRoleId], speakerRoleId)
+      addRow('Speech Guidelines', 'Evaluator', named(evaluatorRoleId), durations.speechGuidelines, [evaluatorRoleId], { speakerRoleId })
     }
     if (has('tmod')) {
-      addRow('Toastmaster of the Day + Speaker Introduction', 'TMOD', tmod, durations.speakerIntroduction, ['tmod'], speakerRoleId)
+      addRow('Toastmaster of the Day + Speaker Introduction', 'TMOD', tmod, durations.speakerIntroduction, ['tmod'], { speakerRoleId })
     }
-    addRow('Speech Delivery', 'Speaker', named(speakerRoleId), durations.speechDelivery, [speakerRoleId], speakerRoleId)
+    addRow('Speech Delivery', 'Speaker', named(speakerRoleId), durations.speechDelivery, [speakerRoleId], { speakerRoleId })
   }
 
   addRow('Networking', 'All', 'All', durations.openingNetworking)
@@ -337,7 +311,7 @@ export async function generateAgenda(meetingId, existingAgenda, { reset = false 
   if (has('po')) addRow('Presiding Officer Address', 'PO', named('po'), durations.presidingAddress, ['po'])
   if (has('tmod')) {
     addRow(
-      'Toastmaster of the Day Address + General Evaluator Introduction',
+      has('ge') ? 'Toastmaster of the Day Address + General Evaluator Introduction' : 'Toastmaster of the Day Address',
       'TMOD',
       tmod,
       durations.tmodOpening,
@@ -346,18 +320,9 @@ export async function generateAgenda(meetingId, existingAgenda, { reset = false 
   }
 
   const taglRoleIds = ['ge', 'timer', 'ah-counter', 'grammarian', 'listener'].filter(has)
-  if (taglRoleIds.length > 0) {
-    const taglSegment = [
-      'General Evaluator + TAGL Team Introduction',
-      ...taglRoleIds.filter((id) => id !== 'ge').map((id) => TAGL_SEGMENT_SUBLABELS[id]),
-    ].join('\n')
-    addRow(
-      taglSegment,
-      taglRoleIds.map((id) => TAGL_LABELS[id]).join('\n'),
-      taglRoleIds.map(named).join('\n'),
-      durations.taglIntroduction,
-      taglRoleIds,
-    )
+  if (taglRoleIds.length) {
+    const { segment, rolePlayer } = taglFields(taglRoleIds)
+    addRow(segment, rolePlayer, taglRoleIds.map(named).join('\n'), durations.taglIntroduction, taglRoleIds, { tagl: true })
   }
 
   for (const [slot, number] of speakerPairNumbers(Object.keys(meeting.roles))) {
@@ -365,18 +330,37 @@ export async function generateAgenda(meetingId, existingAgenda, { reset = false 
   }
 
   if (has('ttm')) {
-    if (has('tmod')) addRow('Table Topic Master Introduction by TMOD', 'TMOD', tmod, durations.tableTopicsIntroduction, ['tmod'])
+    if (has('tmod')) addRow('Table Topic Master Introduction by TMOD', 'TMOD', tmod, durations.tableTopicsIntroduction, ['tmod'], { introducedRoleId: 'ttm' })
     addRow('Table Topics Session', 'TTM', named('ttm'), durations.tableTopics, ['ttm'])
   }
   if (has('tmod') && has('ge')) {
-    addRow('Toastmaster Of The Day + GE Introduction', 'TMOD', tmod, durations.geIntroduction, ['tmod'])
+    addRow('Toastmaster Of The Day + GE Introduction', 'TMOD', tmod, durations.geIntroduction, ['tmod'], { introducedRoleId: 'ge' })
   }
   if (has('ge')) addRow('General Evaluation Session', 'GE', named('ge'), durations.generalEvaluation, ['ge'])
   if (has('tmod')) addRow('Toastmaster of the Day', 'TMOD', tmod, durations.tmodClosing, ['tmod'])
   if (has('po')) addRow('Presiding Officer Address + Poll Session', 'PO', named('po'), durations.presidingClosing, ['po'])
-  const overallStartTime = minutesToTime(initialStart)
+  const itemRoleIds = new Set(items.flatMap((item) => item.roleIds))
+  for (const { id, name } of meetingRoleDefinitions(Object.keys(meeting.roles))) {
+    if (!itemRoleIds.has(id)) addRow(name, name, named(id), 0, [id])
+  }
   addRow('Networking', 'All', 'All', durations.closingNetworking)
-  const overallEndTime = minutesToTime(cursor)
+  return items
+
+}
+
+export async function generateAgenda(meetingId, existingAgenda, { reset = false } = {}) {
+  const meeting = await getMeeting(meetingId)
+  const configurations = await getClubConfigurations()
+  const durations = agendaDurations(configurations.agendaDurations)
+  const guestNames = new Map((await getMeetingGuestRoleNames(meetingId)).map((guest)=>[guest.role_id, `${guest.designation} ${guest.name}`]))
+  const named = (roleId) => agendaRoleName(meeting.roles, guestNames, roleId)
+  const initialStart = existingAgenda?.overallStartTime
+    ? timeToMinutes(existingAgenda.overallStartTime)
+    : agendaStartMinutes(configurations.regularMeetingTime, durations.openingNetworking)
+  const items = buildAgendaItems(meeting, named, durations, initialStart)
+  items[0].agendaRoleIds = Object.keys(meeting.roles)
+  const overallStartTime = minutesToTime(initialStart)
+  const overallEndTime = items.at(-1).endTime
 
   const agenda = {
     meetingId,
@@ -439,24 +423,44 @@ export async function syncAgendaWithRoleBoard(meetingId, agenda, { meeting: supp
   const meeting = suppliedMeeting ?? await getMeeting(meetingId)
   if (!meeting) return agenda
   const guestNames = new Map((await getMeetingGuestRoleNames(meetingId)).map((guest)=>[guest.role_id, `${guest.designation} ${guest.name}`]))
-  const named = (roleId) => {
-    const takenBy = meeting.roles[roleId]?.takenBy
-    if(takenBy==='TBD' && !meeting.roles[roleId]?.takenByEmail)return 'TBD'
-    return takenBy ? guestNames.get(roleId) ?? `TM ${shortenName(takenBy)}` : ''
+  const named = (roleId) => agendaRoleName(meeting.roles, guestNames, roleId)
+  const previousRoles = agendaRoleIds(agenda.items)
+  const added = Object.keys(meeting.roles).filter((id) => !previousRoles.includes(id))
+  let template = []
+  if (added.length) {
+    const { agendaDurations: defaults } = await getClubConfigurations().catch(() => ({}))
+    template = buildAgendaItems(meeting, named, agendaDurations(defaults), timeToMinutes(agenda.overallStartTime))
   }
-  const items = syncAgendaRoleItems(syncAgendaSpeakerRows(agenda.items, meeting.roles), named)
+  const { items, addedMinutes } = reconcileAgendaRows(agenda.items, meeting.roles, named, template, added, insertAgendaRow)
   const changed = items.length !== agenda.items.length || items.some((item, index) => item !== agenda.items[index])
   if (!changed) return agenda
-  const next = { ...agenda, items, updatedAt: new Date().toISOString() }
+  const overallEndTime = addedMinutes && agenda.overallEndTime
+    ? minutesToTime(timeToMinutes(agenda.overallEndTime) + addedMinutes) : agenda.overallEndTime
+  const next = { ...agenda, items, overallEndTime, updatedAt: new Date().toISOString() }
   // Members can render fresh role names without needing officer write access.
   return !readOnly && hasExcomRole('VPE') ? persistAgenda(meetingId, next) : next
 }
 
+function insertAgendaRow(items, position, item) {
+  const duration = (timeToMinutes(item.endTime) - timeToMinutes(item.startTime) + 1440) % 1440
+  const start = items[position]?.startTime || items[position - 1]?.endTime || item.startTime
+  const startMinute = timeToMinutes(start)
+  for (let index = position; duration && index < items.length; index += 1) {
+    const row = items[index]
+    const shift = (time) => time ? minutesToTime(timeToMinutes(time) + duration) : time
+    items[index] = { ...row, startTime: shift(row.startTime), endTime: shift(row.endTime) }
+  }
+  items.splice(position, 0, { ...item, startTime: start, endTime: minutesToTime(startMinute + duration) })
+  return duration
+}
+
 export async function removeAgendaRow(meetingId, agenda, itemId) {
   const removed = agenda.items.find((i) => i.id === itemId)
+  const items = agenda.items.filter((i) => i.id !== itemId)
+  if (removed?.agendaRoleIds && items.length) items[0] = { ...items[0], agendaRoleIds: removed.agendaRoleIds }
   const next = {
     ...agenda,
-    items: agenda.items.filter((i) => i.id !== itemId),
+    items,
     updatedAt: new Date().toISOString(),
   }
   const saved = await persistAgenda(meetingId, next)

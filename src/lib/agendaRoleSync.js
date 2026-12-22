@@ -8,18 +8,6 @@ const legacyOfficers = [
   ['PO', 'Presiding Officer Address + Poll Session', 'TM Sarvajit S.', 'po'],
 ]
 
-export function syncAgendaRoleItems(items, named) {
-  return items.map((item) => {
-    if (item.manualNameOverride) return item
-    const legacy = !item.roleIds?.length && legacyOfficers.find(([role, segment, name]) =>
-      item.rolePlayer === role && item.segment === segment && item.name === name)
-    const roleIds = legacy ? [legacy[3]] : item.roleIds
-    if (!roleIds?.length) return item
-    const name = roleIds.map(named).join('\n')
-    return name === item.name && !legacy ? item : { ...item, roleIds, name }
-  })
-}
-
 const evaluatorIntroduction = /^Toastmaster of the Day \+ Evaluator ([1-9]\d*) Introduction$/
 const evaluatorGuidelines = 'Speech Guidelines'
 const speechDelivery = 'Speech Delivery'
@@ -80,4 +68,137 @@ export function syncAgendaSpeakerRows(items, roles) {
     if (item.speakerRoleId === speakerRoleId && segment === item.segment) return [item]
     return [{ ...item, speakerRoleId, segment }]
   })
+}
+
+const taglLabels = {
+  ge: ['GE', 'General Evaluator + TAGL Team Introduction'],
+  timer: ['TIMER', 'Timer'],
+  'ah-counter': ['AH COUNTER', 'Ah Counter'],
+  grammarian: ['GRAMMARIAN', 'Grammarian'],
+  listener: ['LISTENER', 'Listener'],
+}
+
+const tmodAddress = 'Toastmaster of the Day Address'
+const geOpening = `${tmodAddress} + General Evaluator Introduction`
+const legacyIntroductions = {
+  'Table Topic Master Introduction by TMOD': 'ttm',
+  'Toastmaster Of The Day + GE Introduction': 'ge',
+}
+const legacyRoleRows = [
+  ...legacyOfficers.map(([label, segment, , id]) => [label, segment, id]),
+  ['TMOD', tmodAddress, 'tmod'],
+  ['TMOD', geOpening, 'tmod'],
+  ['TMOD', 'Toastmaster of the Day', 'tmod'],
+  ['TMOD', 'Table Topic Master Introduction by TMOD', 'tmod'],
+  ['TMOD', 'Toastmaster Of The Day + GE Introduction', 'tmod'],
+  ['TTM', 'Table Topics Session', 'ttm'],
+  ['GE', 'General Evaluation Session', 'ge'],
+]
+
+export function taglFields(roleIds) {
+  return {
+    segment: roleIds.map((id) => taglLabels[id][1]).join('\n'),
+    rolePlayer: roleIds.map((id) => taglLabels[id][0]).join('\n'),
+  }
+}
+
+function taglIds(item) {
+  const ids = item.rolePlayer?.split('\n').map((line) =>
+    Object.keys(taglLabels).find((id) => taglLabels[id][0] === line))
+  if (!ids?.length || ids.includes(undefined)) return []
+  const { segment } = taglFields(ids)
+  const oldSegment = ids.includes('ge') ? segment : `${taglLabels.ge[1]}\n${segment}`
+  return item.tagl || item.segment === segment || item.segment === oldSegment ? ids : []
+}
+
+function linkedRoles(item) {
+  if (item.roleIds?.length) return item.roleIds
+  if (!item.manualNameOverride) {
+    const legacy = legacyOfficers.find(([label, segment, name]) =>
+      item.rolePlayer === label && item.segment === segment && item.name === name)
+    return legacy ? [legacy[3]] : []
+  }
+  const tagl = taglIds(item)
+  if (tagl.length) return tagl
+  const legacy = legacyRoleRows.find(([label, segment]) => item.rolePlayer === label && item.segment === segment)
+  if (legacy) return [legacy[2]]
+  if (item.speakerRoleId && item.rolePlayer === 'Speaker') return [item.speakerRoleId]
+  if (item.speakerRoleId && item.rolePlayer === 'Evaluator') return [item.speakerRoleId.replace('speaker-', 'evaluator-')]
+  if (item.speakerRoleId && item.rolePlayer === 'TMOD') return ['tmod']
+  return []
+}
+
+export function agendaRoleIds(items) {
+  return items.find((item) => Array.isArray(item.agendaRoleIds))?.agendaRoleIds ?? [...new Set(items.flatMap(linkedRoles))]
+}
+
+function rowKey(item) {
+  if (item.tagl || taglIds(item).length) return 'tagl'
+  if (item.segment === tmodAddress || item.segment === geOpening) return 'tmod-opening'
+  return JSON.stringify([item.speakerRoleId, item.segment, linkedRoles(item)])
+}
+
+export function reconcileAgendaRows(items, roles, named, template, added, insertRow) {
+  const addedRoles = new Set(added)
+  const previousRoles = agendaRoleIds(items)
+  const updated = syncAgendaSpeakerRows(items, roles).flatMap((item) => {
+    const oldIds = linkedRoles(item)
+    if (!oldIds.length) return [item]
+    const introduced = item.introducedRoleId ?? (oldIds.includes('tmod') && Object.hasOwn(legacyIntroductions, item.segment)
+      ? legacyIntroductions[item.segment] : null)
+    if (introduced && !Object.hasOwn(roles, introduced)) return []
+    const activeIds = oldIds.filter((id) => Object.hasOwn(roles, id))
+    const tagl = item.tagl || taglIds(item).length > 0
+    const ids = tagl && added.some((id) => Object.hasOwn(taglLabels, id))
+      ? Object.keys(taglLabels).filter((id) => activeIds.includes(id) || addedRoles.has(id))
+      : activeIds
+    if (!ids.length) return []
+    const oldNames = (item.name ?? '').split('\n')
+    const linksChanged = ids.length !== oldIds.length || ids.some((id, index) => id !== oldIds[index])
+    const nameForRole = (id) => item.manualNameOverride && oldIds.includes(id)
+      ? oldNames[oldIds.indexOf(id)] ?? '' : named(id)
+    const name = item.manualNameOverride && !linksChanged ? item.name : ids.map(nameForRole).join('\n')
+    let { segment, rolePlayer } = item
+    if (tagl && linksChanged) ({ segment, rolePlayer } = taglFields(ids))
+    else if (linksChanged && ids.length < oldIds.length) {
+      const retain = (value) => {
+        const lines = (value ?? '').split('\n')
+        return lines.length === oldIds.length ? ids.map((id) => lines[oldIds.indexOf(id)]).join('\n') : value
+      }
+      segment = retain(segment)
+      rolePlayer = retain(rolePlayer)
+    }
+    if (segment === geOpening || (segment === tmodAddress && addedRoles.has('ge'))) {
+      segment = roles.ge ? geOpening : tmodAddress
+    }
+    if (!linksChanged && item.roleIds?.length && name === item.name && segment === item.segment && rolePlayer === item.rolePlayer) return [item]
+    return [{ ...item, roleIds: ids, name, segment, rolePlayer }]
+  })
+
+  let addedMinutes = 0
+  if (added.length) {
+    const order = template.map(rowKey)
+    const present = new Set(updated.map(rowKey))
+    for (const [index, item] of template.entries()) {
+      const key = order[index]
+      if (present.has(key) || ![...linkedRoles(item), item.speakerRoleId, item.introducedRoleId].some((id) => addedRoles.has(id))) continue
+      const next = updated.findIndex((row) => order.indexOf(rowKey(row)) > index)
+      const closing = updated.findLastIndex((row) => row.segment === 'Networking')
+      const position = next < 0 ? (closing > 0 ? closing : updated.length) : next
+      addedMinutes += insertRow(updated, position, item)
+      present.add(key)
+    }
+  }
+
+  const currentRoles = Object.keys(roles)
+  if (updated.length && (!updated[0].agendaRoleIds || currentRoles.length !== previousRoles.length
+    || currentRoles.some((id) => !previousRoles.includes(id)))) {
+    const oldMarker = updated.findIndex((row) => Array.isArray(row.agendaRoleIds))
+    if (oldMarker > 0) {
+      const { agendaRoleIds: _oldRoles, ...row } = updated[oldMarker]
+      updated[oldMarker] = row
+    }
+    updated[0] = { ...updated[0], agendaRoleIds: currentRoles }
+  }
+  return { items: updated, addedMinutes }
 }

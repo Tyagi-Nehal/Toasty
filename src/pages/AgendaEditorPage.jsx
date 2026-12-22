@@ -429,21 +429,13 @@ export default function AgendaEditorPage() {
     })
   }
 
-  // A role-mapped row (roleIds non-empty) gets its Name re-synced from
-  // the live role board on every load (syncAgendaWithRoleBoard, called
-  // right after getAgenda above) — that's what lets a Role Management
-  // change show up here without a manual re-generate. But it means a
-  // manual pick from AgendaNameCell would otherwise get silently
-  // reverted back to the role board's value the next time this page (or
-  // meeting tab) is opened. Clearing roleIds here is what makes a
-  // deliberate manual choice actually stick — the row stops being
-  // auto-synced, same as a manually-added row already behaves.
+  // Keep the role link for additions and removals while allowing a manual name.
   function handleNameChange(itemId, value) {
     setAgenda((prev) => {
       const next = {
         ...prev,
         items: prev.items.map((item) =>
-          item.id === itemId ? { ...item, name: value, roleIds: [], manualNameOverride: true } : item,
+          item.id === itemId ? { ...item, name: value, manualNameOverride: true } : item,
         ),
       }
       scheduleSave(activeMeetingId, next)
