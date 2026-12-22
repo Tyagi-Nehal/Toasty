@@ -208,7 +208,7 @@ function MemberLayoutFrame({ children, guestMeeting = null, notificationsFeed })
                     {readError && <p role="alert" className="px-2.5 text-xs text-red-700">{readError}</p>}
                     <div className="max-h-80 overflow-y-auto">
                       {notifications.length > 0 ? (
-                        notifications.slice(0, 8).map((n) => {
+                        notifications.map((n) => {
                           const Icon = notificationIcons[n.type] ?? defaultNotificationIcon
                           return (
                             <Link
@@ -246,13 +246,7 @@ function MemberLayoutFrame({ children, guestMeeting = null, notificationsFeed })
                         </p>
                       )}
                     </div>
-                    <Link
-                      to={invitation ? invitation.path(invitation.meetingId,'dashboard')+'#notifications' : guestMeeting ? '/invitations#notifications' : '/dashboard#notifications'}
-                      onClick={() => setNotifOpen(false)}
-                      className="mt-1 block rounded-lg px-2.5 py-2 text-center text-xs font-semibold text-primary hover:bg-cream"
-                    >
-                      View all on Dashboard
-                    </Link>
+
                   </div>
                 </>
               )}

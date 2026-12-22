@@ -2,11 +2,9 @@ import LoadingSkeleton from '../components/LoadingSkeleton.jsx'
 import { useInvitation } from '../lib/InvitationContext.jsx'
 import MeetingDateSelect from '../components/MeetingDateSelect.jsx'
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
 import {
   TrendingUp,
   CalendarDays,
-  Bell,
 } from 'lucide-react'
 import MemberLayout from '../components/MemberLayout.jsx'
 import UpcomingMeetingCard from '../components/UpcomingMeetingCard.jsx'
@@ -22,8 +20,7 @@ import {
 } from '../lib/mockRolesStore.js'
 import { getRosterStatusForEmail } from '../lib/mockRosterStore.js'
 import { getMemberMonthlyPoints } from '../lib/mockPointsStore.js'
-import { useMemberNotifications } from '../lib/useMemberNotifications.js'
-import { notificationIcons, defaultNotificationIcon } from '../components/notificationMeta.js'
+import NextMeetingBrief from '../components/NextMeetingBrief.jsx'
 
 function formatDate(dateStr) {
   if (!dateStr) return ''
@@ -34,38 +31,17 @@ function formatDate(dateStr) {
   })
 }
 
-function timeAgo(isoString) {
-  const diffMs = Date.now() - new Date(isoString).getTime()
-  const mins = Math.floor(diffMs / 60000)
-  if (mins < 1) return 'just now'
-  if (mins < 60) return `${mins} min${mins > 1 ? 's' : ''} ago`
-  const hours = Math.floor(mins / 60)
-  if (hours < 24) return `${hours} hour${hours > 1 ? 's' : ''} ago`
-  const days = Math.floor(hours / 24)
-  return `${days} day${days > 1 ? 's' : ''} ago`
-}
-
 export default function MemberDashboard() {
   const invitation=useInvitation()
   const invitedMeetings=invitation?.meetings
   const account = getAccount()
   const firstName = account?.name?.split(' ')[0] ?? 'there'
-  const location = useLocation()
   const email = account?.email
   const clubId = account?.clubId
 
   const [meetings, setMeetings] = useState([])
   const [loadingMeeting, setLoadingMeeting] = useState(true)
   const [backOutTarget, setBackOutTarget] = useState(null)
-  const notificationsFeed = useMemberNotifications({
-    clubId,
-    email,
-    enabled: Boolean(invitation) || account?.status === 'approved',
-    invitedMeetingIds: invitation?.meetings.map((meeting) => meeting.id) ?? null,
-  })
-  const notifications = invitation
-    ? [...notificationsFeed.notifications, ...invitation.meetings.map((meeting) => ({ id: meeting.id, type: 'role_assigned', message: `You are invited to ${meeting.label} · ${meeting.dateLabel}.`, link: invitation.path(meeting.id, 'dashboard'), time: new Date().toISOString(), read: true }))]
-    : notificationsFeed.notifications
   const [membership, setMembership] = useState(null)
   const [points, setPoints] = useState(0)
   const [configurations, setConfigurations] = useState(null)
@@ -92,12 +68,6 @@ export default function MemberDashboard() {
     return () => window.removeEventListener('focus', refresh)
   }, [refresh, email, invitedMeetings])
 
-  useEffect(() => {
-    if (location.hash === '#notifications') {
-      document.getElementById('notifications')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    }
-  }, [location.hash])
-
   const upcomingMeetings = invitation ? meetings.filter((meeting)=>meeting.id===invitation.meetingId) : getUpcomingBookingMeetings(meetings, configurations?.bookingMeetingCount ?? 0, new Date(), configurations?.timezone)
 
   async function handleBackOutConfirm() {
@@ -111,7 +81,7 @@ export default function MemberDashboard() {
   }
 
   return (
-    <MemberLayout notificationsFeed={notificationsFeed}>
+    <MemberLayout>
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-2xl font-extrabold text-ink sm:text-3xl">
@@ -180,60 +150,7 @@ export default function MemberDashboard() {
             </section>
           </div>
 
-          {/* Notifications panel */}
-          <div
-            id="notifications"
-            className="scroll-mt-24 rounded-3xl border border-accent/30 bg-white p-6"
-          >
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-sm font-semibold text-ink">
-                <Bell size={16} className="text-primary" />
-                Notifications
-              </div>
-              {notifications.some((n) => !n.read) && (
-                <button
-                  type="button"
-                  onClick={notificationsFeed.markNotificationsRead}
-                  className="text-xs font-semibold text-primary hover:underline"
-                >
-                  Mark all as read
-                </button>
-              )}
-            </div>
-            {notificationsFeed.readError && <p role="alert" className="mt-2 text-xs text-red-700">{notificationsFeed.readError}</p>}
-            <ul className="mt-4 space-y-3">
-              {notifications.map((n) => {
-                const Icon = notificationIcons[n.type] ?? defaultNotificationIcon
-                return (
-                  <li key={n.id}>
-                    <Link
-                      to={n.link}
-                      onClick={() => notificationsFeed.markNotificationRead(n)}
-                      className="flex gap-3 rounded-xl transition hover:bg-cream"
-                    >
-                      <div
-                        className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
-                          n.read ? 'bg-cream text-ink/40' : 'bg-accent/20 text-primary'
-                        }`}
-                      >
-                        <Icon size={14} />
-                      </div>
-                      <div className="min-w-0">
-                        <p
-                          className={`whitespace-pre-line break-words text-sm leading-snug ${
-                            n.read ? 'text-ink/60' : 'font-medium text-ink'
-                          }`}
-                        >
-                          {n.message}
-                        </p>
-                        <p className="mt-0.5 text-xs text-ink/40">{timeAgo(n.time)}</p>
-                      </div>
-                    </Link>
-                  </li>
-                )
-              })}
-            </ul>
-          </div>
+          <NextMeetingBrief meeting={upcomingMeetings[0]} loading={loadingMeeting} error={meetingError} invitation={invitation} />
         </div>
       </div>
 
