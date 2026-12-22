@@ -12,7 +12,7 @@ import { getMyMeetingInvitations } from './meetingGuests.js'
 import { getRoleDefinition, meetingRoleDefinitions, getDefaultMeetingRoleIds } from '../data/roleCatalog.js'
 import { pushNotification } from './mockNotificationsStore.js'
 import { getAccount, hasExcomRole } from './mockAuth.js'
-import { ADD_SPEAKER_VALUE, numberedRole, pairAssignmentSnapshot, evaluatorManagedWithSpeaker } from './speakerPairs.js'
+import { ADD_SPEAKER_VALUE, numberedRole, pairAssignmentSnapshot, evaluatorManagedWithSpeaker, speakerPairNumbers } from './speakerPairs.js'
 import { supabase } from './supabaseClient.js'
 import { getClubConfigurations } from './clubConfigurations.js'
 import { getUpcomingBookingMeetings } from './meetingBooking.js'
@@ -118,8 +118,8 @@ export async function getRealNotificationsFor(email, clubId) {
     .limit(MAX_LOG_ENTRIES)
 }
 
-function roleName(roleId) {
-  return getRoleDefinition(roleId)?.name ?? roleId
+function roleName(roleId, roles) {
+  return getRoleDefinition(roleId, speakerPairNumbers(Object.keys(roles)))?.name ?? roleId
 }
 
 // Resolve standard roles, dynamically numbered speaker/evaluator pairs, and
@@ -218,12 +218,13 @@ function deriveMyRoleIds(assignments, account) {
 async function fetchRawViews() {
   const account = getAccount()
   const clubId = account?.clubId
-  const [{ data: meetings }, { data: assignments }] = await Promise.all([
+  const [meetings, assignments] = await Promise.all([
     supabase.from('meetings').select('*, clubs(timezone)').eq('club_id', clubId).order('meeting_date', { ascending: true }),
     supabase.from('meeting_role_assignments').select('*').eq('club_id', clubId),
   ])
 
-  return buildMeetingViews(meetings, assignments, account)
+  if (meetings.error || assignments.error) throw meetings.error || assignments.error
+  return buildMeetingViews(meetings.data, assignments.data, account)
 }
 
 function buildMeetingViews(meetings, assignments, account) {
@@ -428,7 +429,7 @@ export async function selectRole(meetingId, roleId) {
   if (!data || data.length === 0) {
     throw new Error('This role or the booking window changed — refresh and try again.')
   }
-  logAction(`You self-selected ${roleName(roleId)} for ${meeting.dateLabel}`)
+  logAction(`You self-selected ${roleName(roleId, meeting.roles)} for ${meeting.dateLabel}`)
   await scoreRoleSelfSelect(meeting, account)
 }
 
@@ -460,7 +461,7 @@ export async function declineMyRole(meetingId, roleId) {
     throw new Error('Could not find your role for this meeting — try refreshing.')
   }
   await scoreRoleDecline(meeting, account)
-  logAction(`You declined ${roleName(roleId)} for ${meeting.dateLabel}`)
+  logAction(`You declined ${roleName(roleId, meeting.roles)} for ${meeting.dateLabel}`)
 
   // Tell the VPE for real — the local log entry above only ever lands in
   // the declining member's own browser, never the VPE's.
@@ -468,7 +469,7 @@ export async function declineMyRole(meetingId, roleId) {
   if (vpeEmail) {
     await pushRoleNotificationTo(
       vpeEmail,
-      `${account?.name ?? 'A member'} declined their ${roleName(roleId)} role for ${meeting.dateLabel}.`,
+      `${account?.name ?? 'A member'} declined their ${roleName(roleId, meeting.roles)} role for ${meeting.dateLabel}.`,
       meetingId,
     )
   }
@@ -504,8 +505,8 @@ export async function overrideRole(meetingId, roleId, { takenBy, takenByEmail })
   }
   logAction(
     takenBy
-      ? `VPE manually assigned ${roleName(roleId)} to ${takenBy} for ${meeting.dateLabel}`
-      : `VPE reopened ${roleName(roleId)} for ${meeting.dateLabel}`,
+      ? `VPE manually assigned ${roleName(roleId, meeting.roles)} to ${takenBy} for ${meeting.dateLabel}`
+      : `VPE reopened ${roleName(roleId, meeting.roles)} for ${meeting.dateLabel}`,
   )
   if (takenBy && takenBy !== 'TBD' && meeting.roles[roleId]?.takenByEmail !== takenByEmail) {
     await scoreManualRoleAssignment(meeting, roleId, takenByEmail)
@@ -520,7 +521,8 @@ export async function addMeetingRole(meetingId, roleId) {
   if (roleId === ADD_SPEAKER_VALUE || numbered?.kind === 'speaker') {
     const { data, error } = await supabase.rpc('add_meeting_speaker_pair', { p_meeting_id: meetingId })
     if (error) throw new Error(error.message || 'Could not add the speaker and evaluator.')
-    logAction(`VPE added Speaker ${data} and Evaluator ${data} to ${meeting.dateLabel}`)
+    const position = speakerPairNumbers([...Object.keys(meeting.roles), `speaker-${data}`]).get(data)
+    logAction(`VPE added Speaker ${position} and Evaluator ${position} to ${meeting.dateLabel}`)
     return
   }
   if (numbered?.kind === 'evaluator') throw new Error('Use Add a speaker to add a speaker and its evaluator together.')
@@ -529,7 +531,7 @@ export async function addMeetingRole(meetingId, roleId) {
     { onConflict: 'meeting_id,role_id', ignoreDuplicates: true },
   )
   if (error) throw new Error('Could not add this role — check your VPE permissions and try again.')
-  logAction(`VPE added ${roleName(roleId)} to ${meeting.dateLabel}`)
+  logAction(`VPE added ${roleName(roleId, meeting.roles)} to ${meeting.dateLabel}`)
 }
 
 export async function removeMeetingRole(meetingId, roleId, reviewedRoles) {
@@ -542,14 +544,15 @@ export async function removeMeetingRole(meetingId, roleId, reviewedRoles) {
       p_expected_assignments: pairAssignmentSnapshot(reviewedRoles ?? meeting.roles, roleId),
     })
     if (error) throw new Error(error.message || 'Could not remove the speaker and evaluator.')
-    logAction(`VPE removed Speaker ${numbered.number} and Evaluator ${numbered.number} from ${meeting.dateLabel}`)
+    const position = speakerPairNumbers(Object.keys(meeting.roles)).get(numbered.number) ?? numbered.number
+    logAction(`VPE removed Speaker ${position} and Evaluator ${position} from ${meeting.dateLabel}`)
     return
   }
   if (evaluatorManagedWithSpeaker(roleId, meeting.roles)) throw new Error('Remove the speaker to remove its evaluator together.')
   const { error } = await supabase.from('meeting_role_assignments').delete()
     .eq('meeting_id', meetingId).eq('club_id', getAccount()?.clubId).eq('role_id', roleId)
   if (error) throw new Error('Could not remove this role — check your VPE permissions and try again.')
-  logAction(`VPE removed ${roleName(roleId)} from ${meeting.dateLabel}`)
+  logAction(`VPE removed ${roleName(roleId, meeting.roles)} from ${meeting.dateLabel}`)
 }
 
 // Picks the best-fit real member (by attendance + role rotation/fairness

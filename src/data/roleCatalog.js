@@ -1,4 +1,4 @@
-import { numberedRole } from '../lib/speakerPairs.js'
+import { numberedRole, speakerPairNumbers } from '../lib/speakerPairs.js'
 
 // The static catalog supplies common labels; configured role boards are dynamic.
 export const CATALOG_SPEAKER_SLOTS = 8
@@ -84,22 +84,22 @@ export function getDefaultMeetingRoleIds(speakerCount = DEFAULT_SPEAKER_COUNT) {
 
 export const DEFAULT_ROLE_IDS = getDefaultMeetingRoleIds()
 
-export function getRoleDefinition(roleId) {
-  const known = roleCatalog.find((role) => role.id === roleId)
-  if (known) return known
+export function getRoleDefinition(roleId, pairNumbers) {
   const role = numberedRole(roleId)
-  if (!role) return null
+  if (!role) return roleCatalog.find((entry) => entry.id === roleId) ?? null
+  const number = pairNumbers?.get(role.number) ?? role.number
   return role.kind === 'speaker'
-    ? { id: roleId, name: `Prepared Speaker ${role.number}`, description: 'Delivers a prepared speech project.' }
-    : { id: roleId, name: `Individual Evaluator ${role.number}`, description: `Evaluates Prepared Speaker ${role.number}'s speech.` }
+    ? { id: roleId, name: `Prepared Speaker ${number}`, description: 'Delivers a prepared speech project.' }
+    : { id: roleId, name: `Individual Evaluator ${number}`, description: `Evaluates Prepared Speaker ${number}'s speech.` }
 }
 
 export function meetingRoleDefinitions(roleIds) {
   const ids = new Set(roleIds)
+  const pairNumbers = speakerPairNumbers(roleIds)
   const pairs = roleIds.filter((id) => numberedRole(id)).sort((a, b) => {
     const left = numberedRole(a), right = numberedRole(b)
-    return left.number - right.number || (left.kind === 'speaker' ? -1 : 1)
-  }).map(getRoleDefinition)
+    return pairNumbers.get(left.number) - pairNumbers.get(right.number) || (left.kind === 'speaker' ? -1 : 1)
+  }).map((id) => getRoleDefinition(id, pairNumbers))
   const firstPair = roleCatalog.findIndex((role) => numberedRole(role.id))
   const known = [...roleCatalog.slice(0, firstPair), ...pairs,
     ...roleCatalog.slice(firstPair).filter((role) => !numberedRole(role.id))]

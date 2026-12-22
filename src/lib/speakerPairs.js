@@ -6,6 +6,16 @@ export function numberedRole(roleId) {
   return { kind: match[1], number: Number(match[2]) }
 }
 
+// The suffix identifies the stored assignment and its evaluation files.
+export function speakerPairNumbers(roleIds) {
+  const roles = roleIds.map(numberedRole).filter(Boolean)
+  const speakers = roles.filter(({ kind }) => kind === 'speaker').map(({ number }) => number).sort((a, b) => a - b)
+  const speakerSlots = new Set(speakers)
+  const standaloneEvaluators = roles.filter(({ kind, number }) => kind === 'evaluator' && !speakerSlots.has(number))
+    .map(({ number }) => number).sort((a, b) => a - b)
+  return new Map([...new Set([...speakers, ...standaloneEvaluators])].map((slot, index) => [slot, index + 1]))
+}
+
 export function pairRoleIds(speakerId) {
   const role = numberedRole(speakerId)
   return role?.kind === 'speaker' ? [speakerId, `evaluator-${role.number}`] : [speakerId]

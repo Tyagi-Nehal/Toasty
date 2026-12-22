@@ -42,7 +42,7 @@ after(async () => {
   else globalThis.localStorage = originalStorage
   delete globalThis.__toastyAgendaFixture
 })
-const { generateAgenda, openAgendaDraft, syncAgendaWithRoleBoard } = await server.ssrLoadModule('/src/lib/mockAgendaStore.js')
+const { generateAgenda, getAgenda, openAgendaDraft, persistAgenda, syncAgendaWithRoleBoard } = await server.ssrLoadModule('/src/lib/mockAgendaStore.js')
 
 test('5 PM club meetings generate networking 4:45–5:00 PM and then the SAA segment', async () => {
   const agenda = await generateAgenda(101, null)
@@ -113,4 +113,51 @@ test('opening an upcoming meeting prepares its agenda once and skips cancelled m
   const reopened = await openAgendaDraft(meeting)
   assert.equal(reopened.items[0].id, generated.items[0].id)
   assert.equal(await openAgendaDraft({ ...meeting, id: 502, cancelled: true }), null)
+})
+
+test('reopening an older agenda drops the removed pair and updates the surviving names and numbers', async () => {
+  const roles = {
+    tmod: { takenBy: 'Meeting Host' },
+    'speaker-1': { takenBy: 'Removed Speaker' },
+    'evaluator-1': { takenBy: 'Removed Evaluator' },
+    'speaker-2': { takenBy: 'Original Speaker' },
+    'evaluator-2': { takenBy: 'Original Evaluator' },
+    'speaker-3': { takenBy: 'Another Speaker' },
+    'evaluator-3': { takenBy: 'Another Evaluator' },
+  }
+  globalThis.__toastyAgendaFixture.roles = roles
+  try {
+    const agenda = await generateAgenda(108, null)
+    const legacy = {
+      ...agenda,
+      items: agenda.items.map(({ speakerRoleId: _speakerRoleId, ...item }) =>
+        item.roleIds.includes('speaker-3')
+          ? { ...item, roleIds: [], manualNameOverride: true, name: 'Manual speaker name' }
+          : item),
+    }
+    const remaining = { ...roles }
+    delete remaining['speaker-1']
+    delete remaining['evaluator-1']
+    remaining['speaker-2'] = { takenBy: 'Current Speaker' }
+    remaining['evaluator-2'] = { takenBy: 'Current Evaluator' }
+
+    await persistAgenda(108, legacy)
+    const meeting = { id: 108, roles: remaining }
+    const synced = await openAgendaDraft(meeting)
+    assert.deepEqual(synced.items.filter((item) => item.rolePlayer === 'Speaker').map((item) => item.name),
+      ['TM Current S.', 'Manual speaker name'])
+    assert.deepEqual(synced.items.filter((item) => item.rolePlayer === 'Evaluator').map((item) => item.name),
+      ['TM Current E.', 'TM Another E.'])
+    assert.deepEqual(synced.items.filter((item) => item.segment.includes('Evaluator ') && !item.segment.includes('General')).map((item) => item.segment),
+      ['Toastmaster of the Day + Evaluator 1 Introduction', 'Toastmaster of the Day + Evaluator 2 Introduction'])
+    assert.equal(synced.items.length, agenda.items.length - 4)
+    const originalSpeakerTwo = agenda.items.find((item) => item.roleIds.includes('speaker-2'))
+    const newSpeakerOne = synced.items.find((item) => item.roleIds.includes('speaker-2'))
+    assert.equal(newSpeakerOne.id, originalSpeakerTwo.id)
+    assert.equal(newSpeakerOne.startTime, originalSpeakerTwo.startTime)
+    assert.deepEqual((await getAgenda(108)).items, synced.items)
+    assert.equal(await syncAgendaWithRoleBoard(108, synced, { meeting, readOnly: true }), synced)
+  } finally {
+    delete globalThis.__toastyAgendaFixture.roles
+  }
 })

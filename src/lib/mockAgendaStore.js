@@ -28,7 +28,9 @@ import { hasMeetingLink, isMeetingLink } from './agendaDetails.js'
 import { getClubConfigurations } from './clubConfigurations.js'
 import { agendaDurations } from './agendaDefaults.js'
 import { agendaStartMinutes } from './clubSchedule.js'
-import { syncAgendaRoleItems } from './agendaRoleSync.js'
+import { syncAgendaRoleItems, syncAgendaSpeakerRows } from './agendaRoleSync.js'
+
+import { speakerPairNumbers } from './speakerPairs.js'
 
 const LOG_KEY = 'toasty_agenda_history'
 const MAX_LOG_ENTRIES = 25
@@ -301,7 +303,7 @@ export async function generateAgenda(meetingId, existingAgenda, { reset = false 
     ? timeToMinutes(existingAgenda.overallStartTime)
     : agendaStartMinutes(configurations.regularMeetingTime, durations.openingNetworking)
   let cursor = initialStart
-  function addRow(segment, rolePlayer, name, durationMin, roleIds = []) {
+  function addRow(segment, rolePlayer, name, durationMin, roleIds = [], speakerRoleId) {
     const startTime = minutesToTime(cursor)
     cursor += durationMin
     items.push({
@@ -312,19 +314,22 @@ export async function generateAgenda(meetingId, existingAgenda, { reset = false 
       rolePlayer,
       name,
       roleIds,
+      ...(speakerRoleId ? { speakerRoleId } : {}),
     })
   }
-  function addSpeakerRows(n) {
+  function addSpeakerRows(slot, number) {
+    const speakerRoleId = `speaker-${slot}`
+    const evaluatorRoleId = `evaluator-${slot}`
     if (has('tmod')) {
-      addRow(`Toastmaster of the Day + Evaluator ${n} Introduction`, 'TMOD', tmod, durations.evaluatorIntroduction, ['tmod'])
+      addRow(`Toastmaster of the Day + Evaluator ${number} Introduction`, 'TMOD', tmod, durations.evaluatorIntroduction, ['tmod'], speakerRoleId)
     }
-    if (has(`evaluator-${n}`)) {
-      addRow('Speech Guidelines', 'Evaluator', named(`evaluator-${n}`), durations.speechGuidelines, [`evaluator-${n}`])
+    if (has(evaluatorRoleId)) {
+      addRow('Speech Guidelines', 'Evaluator', named(evaluatorRoleId), durations.speechGuidelines, [evaluatorRoleId], speakerRoleId)
     }
     if (has('tmod')) {
-      addRow('Toastmaster of the Day + Speaker Introduction', 'TMOD', tmod, durations.speakerIntroduction, ['tmod'])
+      addRow('Toastmaster of the Day + Speaker Introduction', 'TMOD', tmod, durations.speakerIntroduction, ['tmod'], speakerRoleId)
     }
-    addRow('Speech Delivery', 'Speaker', named(`speaker-${n}`), durations.speechDelivery, [`speaker-${n}`])
+    addRow('Speech Delivery', 'Speaker', named(speakerRoleId), durations.speechDelivery, [speakerRoleId], speakerRoleId)
   }
 
   addRow('Networking', 'All', 'All', durations.openingNetworking)
@@ -355,11 +360,9 @@ export async function generateAgenda(meetingId, existingAgenda, { reset = false 
     )
   }
 
-  const speakerNumbers = Object.keys(meeting.roles)
-    .filter((id) => id.startsWith('speaker-'))
-    .map((id) => id.slice('speaker-'.length))
-    .sort((a, b) => Number(a) - Number(b))
-  for (const n of speakerNumbers) addSpeakerRows(n)
+  for (const [slot, number] of speakerPairNumbers(Object.keys(meeting.roles))) {
+    if (has(`speaker-${slot}`)) addSpeakerRows(slot, number)
+  }
 
   if (has('ttm')) {
     if (has('tmod')) addRow('Table Topic Master Introduction by TMOD', 'TMOD', tmod, durations.tableTopicsIntroduction, ['tmod'])
@@ -441,8 +444,8 @@ export async function syncAgendaWithRoleBoard(meetingId, agenda, { meeting: supp
     if(takenBy==='TBD' && !meeting.roles[roleId]?.takenByEmail)return 'TBD'
     return takenBy ? guestNames.get(roleId) ?? `TM ${shortenName(takenBy)}` : ''
   }
-  const items = syncAgendaRoleItems(agenda.items, named)
-  const changed = items.some((item, index) => item !== agenda.items[index])
+  const items = syncAgendaRoleItems(syncAgendaSpeakerRows(agenda.items, meeting.roles), named)
+  const changed = items.length !== agenda.items.length || items.some((item, index) => item !== agenda.items[index])
   if (!changed) return agenda
   const next = { ...agenda, items, updatedAt: new Date().toISOString() }
   // Members can render fresh role names without needing officer write access.

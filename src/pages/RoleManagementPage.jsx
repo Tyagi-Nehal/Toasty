@@ -23,7 +23,7 @@ import FinalizeConfirmModal from '../components/FinalizeConfirmModal.jsx'
 import CancelMeetingModal from '../components/CancelMeetingModal.jsx'
 import RescheduleMeetingModal from '../components/RescheduleMeetingModal.jsx'
 import CancelledMeetingNotice from '../components/CancelledMeetingNotice.jsx'
-import { roleCatalog, getRoleDefinition } from '../data/roleCatalog.js'
+import { roleCatalog } from '../data/roleCatalog.js'
 import { ADD_SPEAKER_VALUE, numberedRole, pairRoleIds, evaluatorManagedWithSpeaker } from '../lib/speakerPairs.js'
 import {
   VPE_ONLY_ROLE_IDS,
@@ -211,9 +211,10 @@ export default function RoleManagementPage() {
     if (changingRoles) return
     const reviewedRoles = activeMeeting.roles
     const ids = pairRoleIds(role.id).filter((id) => reviewedRoles[id])
+    const labels = new Map(getMeetingRoleEntries(reviewedRoles).map(({ id, name }) => [id, name]))
     const assignments = ids.filter((id) => reviewedRoles[id].status !== 'open').map((id) =>
-      `${getRoleDefinition(id)?.name ?? id}: ${reviewedRoles[id].takenBy || reviewedRoles[id].takenByEmail || 'assigned role player'}`)
-    const names = ids.map((id) => getRoleDefinition(id)?.name ?? id).join(' and ')
+      `${labels.get(id) ?? id}: ${reviewedRoles[id].takenBy || reviewedRoles[id].takenByEmail || 'assigned role player'}`)
+    const names = ids.map((id) => labels.get(id) ?? id).join(' and ')
     if (assignments.length && !window.confirm(`Remove ${names}? These assignments will be lost:\n${assignments.join('\n')}`)) return
     setChangingRoles(true)
     try {

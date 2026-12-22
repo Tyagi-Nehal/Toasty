@@ -6,6 +6,10 @@ import { pairRoleIds, pairAssignmentSnapshot, evaluatorManagedWithSpeaker } from
 test('speaker and evaluator numbers continue beyond the old catalog and stay interleaved numerically', () => {
   const roles=meetingRoleDefinitions(['timer','evaluator-10','speaker-10','speaker-2','evaluator-2','speaker-9','evaluator-9','tmod','Custom activity'])
   assert.deepEqual(roles.map((role)=>role.id),['tmod','speaker-2','evaluator-2','speaker-9','evaluator-9','speaker-10','evaluator-10','timer','Custom activity'])
+  assert.deepEqual(roles.filter((role)=>/^(speaker|evaluator)-/.test(role.id)).map((role)=>role.name), [
+    'Prepared Speaker 1', 'Individual Evaluator 1', 'Prepared Speaker 2',
+    'Individual Evaluator 2', 'Prepared Speaker 3', 'Individual Evaluator 3',
+  ])
   assert.equal(getRoleDefinition('speaker-10').name,'Prepared Speaker 10')
   assert.equal(getRoleDefinition('evaluator-10').description,"Evaluates Prepared Speaker 10's speech.")
   assert.equal(getRoleDefinition('Custom activity'),null)
